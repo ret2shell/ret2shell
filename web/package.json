@@ -78,7 +78,7 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@iconify-json/fluent": "^1.2.62",
     "@iconify-json/fluent-emoji-flat": "^1.2.6",
     "@iconify-json/meteocons": "^1.2.5",
@@ -92,7 +92,7 @@
     "kubernetes-types": "^1.30.0",
     "tailwindcss": "^4.3.5",
     "tslib": "^2.9.1",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-compression": "^0.5.1",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^4.1.12"
