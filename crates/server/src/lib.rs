@@ -52,7 +52,10 @@ pub async fn up(config: GlobalConfig) -> anyhow::Result<()> {
     Ok(_) => info!("using `AWS Libcrypto` as default crypto backend."),
     Err(err) => {
       error!("`AWS Libcrypto` is not available: {:?}", err);
-      warn!("try to use `ring` as default crypto backend.");
+      warn!(
+        "try to use `ring` as default crypto backend, this backend does not support post-quantum algorithms."
+      );
+      #[allow(deprecated)]
       crypto::ring::default_provider()
         .install_default()
         .inspect_err(|err| {
