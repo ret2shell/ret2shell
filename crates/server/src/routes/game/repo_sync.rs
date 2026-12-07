@@ -17,7 +17,11 @@ use axum::{
 };
 use chrono::Utc;
 use futures::{Stream, TryStreamExt};
-use r2s_bucket::{challenge::ChallengeBucket, game::GameBucket, git::DiffEntry};
+use r2s_bucket::{
+  challenge::ChallengeBucket,
+  game::{GameBucket, MILESTONE_MAP_FILE},
+  git::DiffEntry,
+};
 use r2s_config::cluster::ChallengeEnv;
 use r2s_database::{challenge, challenge_milestone, game, hint};
 use sea_orm::{DatabaseTransaction, TransactionTrait};
@@ -34,6 +38,7 @@ use super::{
     GitHookSession, SYNC_COMPLETION_SENTINEL, UpdatedRef, ZERO_OID, parse_post_receive_updates,
     strip_git_hook_ansi,
   },
+  layout,
   sync_error::SyncError,
 };
 use crate::{
@@ -463,6 +468,9 @@ async fn synchronize_repository(
   let mut game_config_changed = false;
   let mut doc_changed = false;
   let mut milestones_changed = false;
+  let layout_changed = diff.iter().any(|entry| {
+    entry.path == MILESTONE_MAP_FILE || entry.old_path.as_deref() == Some(MILESTONE_MAP_FILE)
+  });
 
   for entry in diff {
     classify_path(
@@ -649,6 +657,15 @@ async fn synchronize_repository(
     }
   }
 
+  // Resolve portable keys after both challenges and milestones exist in this
+  // transaction. A milestone rename/delete also revalidates the layout file.
+  if layout_changed || milestones_changed {
+    let map = layout::read_bucket_map(txn, current_game.id, game_bucket).await?;
+    if map != current_game.milestone_map {
+      game::set_milestone_map(txn, current_game.id, map).await?;
+    }
+  }
+
   Ok(outcome)
 }
 
@@ -705,6 +722,7 @@ async fn sync_game_config(
         node_selector: game.node_selector.clone(),
         traffic: game.traffic.clone(),
         lifecycle: game.lifecycle.clone(),
+        milestone_map: Default::default(),
       },
     )
     .await?,
