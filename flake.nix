@@ -47,7 +47,7 @@
               lld
 
               pnpm
-              nodejs
+              nodejs_24
 
               hadolint
             ];

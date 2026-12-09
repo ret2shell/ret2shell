@@ -31,7 +31,7 @@
 		// },
 		"ghcr.io/devcontainers/features/rust:1": "latest",
 		"ghcr.io/devcontainers/features/node:1": {
-			"version": "lts",
+			"version": "24",
 			"pnpmVersion": "latest",
 			"nvmVersion": "latest"
 		},
