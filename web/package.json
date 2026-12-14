@@ -79,7 +79,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@iconify-json/fluent": "^1.2.62",
+    "@iconify-json/fluent": "^1.2.63",
     "@iconify-json/fluent-emoji-flat": "^1.2.6",
     "@iconify-json/meteocons": "^1.2.5",
     "@iconify/tailwind4": "^1.2.3",
@@ -92,7 +92,7 @@
     "kubernetes-types": "^1.30.0",
     "tailwindcss": "^4.3.5",
     "tslib": "^2.9.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-compression": "^0.5.1",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^4.1.12"
