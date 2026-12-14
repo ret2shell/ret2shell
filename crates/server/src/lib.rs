@@ -267,18 +267,22 @@ async fn shutdown_signal(_state: GlobalState) {
   }
 }
 
+// https://github.com/ret2shell/ret2shell/issues/583
 fn normalize_paths(router: Router, api_base_path: &str) -> Router {
-  let registry_path = format!("{}/cluster/registry", api_base_path.trim_end_matches('/'));
+  let api_path = api_base_path.trim_end_matches('/').to_owned();
+  let registry_path = format!("{api_path}/cluster/registry");
   Router::new().fallback_service(tower::service_fn(move |req: Request| {
     let router = router.clone();
-    // Distribution upload endpoints require their trailing slash. Match the
-    // complete route prefix so similarly named application routes still
-    // normalize.
-    let preserve_path = req
-      .uri()
-      .path()
+    // Only our API normalizes paths; proxies and static files retain their
+    // semantics.
+    let path = req.uri().path();
+    let is_api = path
+      .strip_prefix(&api_path)
+      .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
+    let is_registry = path
       .strip_prefix(&registry_path)
       .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
+    let preserve_path = !is_api || is_registry;
     async move {
       if preserve_path {
         router.oneshot(req).await
@@ -356,7 +360,7 @@ mod tests {
       ),
       "/api",
     );
-    for path in ["/api/ping", "/api/cluster/registry-other", "/web"] {
+    for path in ["/api/ping", "/api/cluster/registry-other"] {
       let response = router
         .clone()
         .oneshot(
@@ -370,5 +374,77 @@ mod tests {
       let body = to_bytes(response.into_body(), 4096).await.unwrap();
       assert_eq!(body.as_ref(), format!("{path}?key=a%2Fb").as_bytes());
     }
+  }
+  #[tokio::test]
+  async fn preserves_frontend_proxy_paths() {
+    for base in ["/api", "/custom/api"] {
+      let router = normalize_paths(
+        Router::new().route(
+          "/{*path}",
+          any(|req: Request| async move { format!("{} {}", req.method(), req.uri()) }),
+        ),
+        base,
+      );
+      for path in ["/web/", "/api-other/", "/custom/api-other/"] {
+        let uri = format!("{path}?key=a%2Fb");
+        let response = router
+          .clone()
+          .oneshot(
+            Request::builder()
+              .method(Method::POST)
+              .uri(&uri)
+              .body(Body::empty())
+              .unwrap(),
+          )
+          .await
+          .unwrap();
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(body.as_ref(), format!("POST {uri}").as_bytes());
+      }
+    }
+  }
+
+  #[tokio::test]
+  async fn static_directory_redirect_terminates() {
+    use axum::http::{StatusCode, header::LOCATION};
+    use tower_http::services::{ServeDir, ServeFile};
+    let root = std::env::temp_dir().join(format!("ret2shell-static-{}", nanoid::nanoid!()));
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(root.join("index.html"), "spa").unwrap();
+    std::fs::write(root.join("assets/index.html"), "directory").unwrap();
+    let router = normalize_paths(
+      Router::new().fallback_service(
+        ServeDir::new(&root)
+          .precompressed_gzip()
+          .fallback(ServeFile::new(root.join("index.html"))),
+      ),
+      "/api",
+    );
+    let response = router
+      .clone()
+      .oneshot(
+        Request::builder()
+          .uri("/assets?key=a%2Fb")
+          .body(Body::empty())
+          .unwrap(),
+      )
+      .await
+      .unwrap();
+    assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    let location = response.headers()[LOCATION].to_str().unwrap();
+    assert_eq!(location, "/assets/?key=a%2Fb");
+    let response = router
+      .oneshot(
+        Request::builder()
+          .uri(location)
+          .body(Body::empty())
+          .unwrap(),
+      )
+      .await
+      .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), 4096).await.unwrap();
+    assert_eq!(body.as_ref(), b"directory");
+    std::fs::remove_dir_all(root).unwrap();
   }
 }
