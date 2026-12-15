@@ -7,10 +7,6 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    pnpm2nix = {
-      url = "github:wrvsrx/pnpm2nix-nzbr/adapt-to-v9";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs =
@@ -18,15 +14,11 @@
       self,
       nixpkgs,
       rust-overlay,
-      pnpm2nix,
     }:
     let
       inherit (nixpkgs) lib;
       forAllSystems = lib.genAttrs nixpkgs.lib.systems.flakeExposed;
-      overlays = [
-        (import rust-overlay)
-        pnpm2nix.overlays.default
-      ];
+      overlays = [ (import rust-overlay) ];
       pkgsBySystem = forAllSystems (system: import nixpkgs { inherit system overlays; });
     in
     {
@@ -59,7 +51,7 @@
         system:
         let
           pkgs = pkgsBySystem.${system};
-          inherit (pkgs) dockerTools mkPnpmPackage stdenvNoCC;
+          inherit (pkgs) dockerTools fetchPnpmDeps stdenvNoCC;
           rustPlatform =
             let
               rust = pkgs.rust-bin.stable.latest.default;
@@ -89,18 +81,42 @@
               clang_multi
               lld
             ];
+            buildInputs = with pkgs; [
+              aws-lc
+              oniguruma
+            ];
           };
-          frontend = mkPnpmPackage {
+          frontend = stdenvNoCC.mkDerivation (finalAttrs: {
             pname = "${name}-frontend";
             version = "git-${version}";
-            preConfigure = ''
-              pnpm config set --global manage-package-manager-versions false
-            '';
             src = ./web;
-            packageJSON = pkgs.writers.writeJSON "package.json" (
-              builtins.removeAttrs (lib.importJSON ./web/package.json) [ "packageManager" ]
-            );
-          };
+
+            pnpmDeps = fetchPnpmDeps {
+              inherit (finalAttrs) pname version src;
+              inherit (pkgs) pnpm;
+              fetcherVersion = 5;
+              hash = "sha256-zWtB84lzxpUuYF7uyr8UYYmqR03SpfwmtFWmjBXuU9w=";
+            };
+
+            nativeBuildInputs = with pkgs; [
+              nodejs
+              pnpm
+              pnpmConfigHook
+            ];
+
+            buildPhase = ''
+              runHook preBuild
+              pnpm build
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              mkdir -p $out
+              cp -r dist/. $out/
+              runHook postInstall
+            '';
+          });
           dockerImage =
             let
               gitConfig = pkgs.writeTextDir "etc/gitconfig" (
