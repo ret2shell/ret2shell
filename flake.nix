@@ -20,13 +20,16 @@
       forAllSystems = lib.genAttrs nixpkgs.lib.systems.flakeExposed;
       overlays = [ (import rust-overlay) ];
       pkgsBySystem = forAllSystems (system: import nixpkgs { inherit system overlays; });
+      rustToolchain = pkgs: pkgs.rust-bin.stable."1.98.1".default;
+      nodejsFor = pkgs: pkgs.nodejs_24;
+      pnpmFor = pkgs: pkgs.pnpm_12;
     in
     {
       devShells = forAllSystems (
         system:
         let
           pkgs = pkgsBySystem.${system};
-          rust = pkgs.rust-bin.stable.latest.default.override {
+          rust = (rustToolchain pkgs).override {
             extensions = [ "rust-src" ];
           };
         in
@@ -38,8 +41,8 @@
               clang_multi
               lld
 
-              pnpm
-              nodejs
+              (pnpmFor pkgs)
+              (nodejsFor pkgs)
 
               hadolint
             ];
@@ -54,7 +57,7 @@
           inherit (pkgs) dockerTools fetchPnpmDeps stdenvNoCC;
           rustPlatform =
             let
-              rust = pkgs.rust-bin.stable.latest.default;
+              rust = rustToolchain pkgs;
             in
             pkgs.makeRustPlatform {
               cargo = rust;
@@ -93,14 +96,14 @@
 
             pnpmDeps = fetchPnpmDeps {
               inherit (finalAttrs) pname version src;
-              inherit (pkgs) pnpm;
+              pnpm = pnpmFor pkgs;
               fetcherVersion = 5;
               hash = "sha256-zWtB84lzxpUuYF7uyr8UYYmqR03SpfwmtFWmjBXuU9w=";
             };
 
             nativeBuildInputs = with pkgs; [
-              nodejs
-              pnpm
+              (nodejsFor pkgs)
+              (pnpmFor pkgs)
               pnpmConfigHook
             ];
 
@@ -132,6 +135,21 @@
             dockerTools.buildLayeredImage {
               inherit name;
               tag = "latest";
+              config = {
+                Entrypoint = [ "/bin/tini" "--" "/bin/r2s-server" ];
+                WorkingDir = "/var/lib/ret2shell";
+                Env = [ "PATH=/bin:/usr/bin:/sbin:/usr/sbin" ];
+                ExposedPorts = {
+                  "8080/tcp" = { };
+                };
+                Healthcheck = {
+                  Test = [ "CMD-SHELL" "curl -fsSL http://localhost:8080/api/ping || exit 1" ];
+                  Interval = 300 * 1000000000;
+                  Timeout = 3 * 1000000000;
+                  StartPeriod = 10 * 1000000000;
+                  Retries = 1;
+                };
+              };
               contents = (
                 [
                   gitConfig
@@ -139,8 +157,8 @@
                     inherit (frontend) name version;
                     src = frontend;
                     installPhase = ''
-                      mkdir -p $out/var/www
-                      cp -r $src $out/var/www
+                      mkdir -p $out/var/www/html
+                      cp -r $src/. $out/var/www/html/
                     '';
                   })
                   (stdenvNoCC.mkDerivation {
@@ -151,6 +169,12 @@
                       cp $src/bin/r2s-server $out/bin/r2s-server
                     '';
                   })
+                  (pkgs.runCommand "ret2shell-image-dirs" { } ''
+                    mkdir -p \
+                      $out/var/log/ret2shell \
+                      $out/var/cache/ret2shell \
+                      $out/var/lib/ret2shell
+                  '')
                 ]
                 ++ (with pkgs; [
                   bashInteractive
@@ -158,6 +182,7 @@
                   curl
                   git
                   skopeo
+                  tini
                 ])
               );
             };
