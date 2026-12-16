@@ -267,22 +267,25 @@ async fn shutdown_signal(_state: GlobalState) {
   }
 }
 
-// https://github.com/ret2shell/ret2shell/issues/583
 fn normalize_paths(router: Router, api_base_path: &str) -> Router {
   let api_path = api_base_path.trim_end_matches('/').to_owned();
-  let registry_path = format!("{api_path}/cluster/registry");
+  // Paths handled by protocol proxies or static services must reach their
+  // handlers unchanged. Add new passthrough routes here when they are mounted
+  // beneath the API prefix.
+  // https://github.com/ret2shell/ret2shell/issues/583
+  let preserved_paths = [format!("{api_path}/cluster/registry")];
   Router::new().fallback_service(tower::service_fn(move |req: Request| {
     let router = router.clone();
-    // Only our API normalizes paths; proxies and static files retain their
-    // semantics.
     let path = req.uri().path();
     let is_api = path
       .strip_prefix(&api_path)
       .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
-    let is_registry = path
-      .strip_prefix(&registry_path)
-      .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
-    let preserve_path = !is_api || is_registry;
+    let is_preserved = preserved_paths.iter().any(|prefix| {
+      path
+        .strip_prefix(prefix)
+        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
+    });
+    let preserve_path = !is_api || is_preserved;
     async move {
       if preserve_path {
         router.oneshot(req).await
