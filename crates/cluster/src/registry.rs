@@ -1,14 +1,23 @@
-use std::collections::HashMap;
+use std::{
+  collections::HashMap,
+  path::Path,
+  sync::atomic::{AtomicU64, Ordering},
+};
 
 use chrono::Utc;
 use deunicode::deunicode_with_tofu;
 use r2s_config::cluster::RegistryConfig;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use tokio::{io::AsyncRead, process::Command};
+use tokio::{
+  io::{AsyncRead, AsyncWriteExt},
+  process::Command,
+};
 use tracing::{debug, info, warn};
 
 use crate::ClusterError;
+
+static UPLOAD_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Registry {
@@ -151,44 +160,70 @@ impl Registry {
     if !tmp_dir.exists() {
       tokio::fs::create_dir_all(&tmp_dir).await?;
     }
-    let file_path = tmp_dir.join(name);
+    if Path::new(name).file_name().and_then(|name| name.to_str()) != Some(name) {
+      return Err(ClusterError::PathTraversalDetected(name.to_owned()));
+    }
+    let upload_name = format!(
+      "{}-{}-{}-{name}",
+      Utc::now().timestamp_nanos_opt().unwrap_or_default(),
+      std::process::id(),
+      UPLOAD_SEQUENCE.fetch_add(1, Ordering::Relaxed),
+    );
+    let file_path = tmp_dir.join(&upload_name);
+    let canonical_tmp_dir = tmp_dir.canonicalize()?;
     let file_parent_dir = file_path
       .parent()
       .ok_or(ClusterError::PathTraversalDetected(
         file_path.to_string_lossy().to_string(),
       ))?;
-    if !file_parent_dir.canonicalize()?.starts_with(&tmp_dir) {
+    if !file_parent_dir
+      .canonicalize()?
+      .starts_with(&canonical_tmp_dir)
+    {
       return Err(ClusterError::PathTraversalDetected(
         file_path.to_string_lossy().to_string(),
       ));
     }
-    let mut file = tokio::fs::File::create(&file_path).await?;
-    debug!(path=?file_path, "uploading file to path");
-    tokio::io::copy(&mut stdin, &mut file).await?;
-    // get tag name without file extension
-    let repo = to_image_name(name.split('.').next().unwrap());
-    let version = Utc::now().timestamp();
-    let mut args = vec![
-      "copy".to_string(),
-      format!("docker-archive:{}", name),
-      format!("docker://{}/{org}/{repo}:{version}", self.base()?),
-    ];
-    if self.credentials.clone().is_some_and(|c| c.insecure) {
-      args.push("--dest-tls-verify=false".to_string());
+    let result = async {
+      let mut file = tokio::fs::File::create(&file_path).await?;
+      debug!(path=?file_path, "uploading file to path");
+      tokio::io::copy(&mut stdin, &mut file).await?;
+      file.flush().await?;
+      drop(file);
+      // get tag name without file extension
+      let repo = to_image_name(name.split('.').next().unwrap());
+      let version = Utc::now().timestamp();
+      let mut args = vec![
+        "copy".to_string(),
+        format!("docker-archive:{upload_name}"),
+        format!("docker://{}/{org}/{repo}:{version}", self.base()?),
+      ];
+      if self.credentials.clone().is_some_and(|c| c.insecure) {
+        args.push("--dest-tls-verify=false".to_string());
+      }
+      let output = Command::new("skopeo")
+        .current_dir(&tmp_dir)
+        .args(&args)
+        .output()
+        .await?;
+      if output.status.success() {
+        info!(?name, ?org, ?repo, ?version, "uploaded image");
+        Ok(())
+      } else {
+        let error = String::from_utf8_lossy(&output.stderr).to_string();
+        warn!(?error, "upload image failed");
+        Err(ClusterError::UploadFailed(error))
+      }
     }
-    let output = Command::new("skopeo")
-      .current_dir(&tmp_dir)
-      .args(&args)
-      .output()
-      .await?;
-    if output.status.success() {
-      info!(?name, ?org, ?repo, ?version, "uploaded image");
-      Ok(())
-    } else {
-      let error = String::from_utf8_lossy(&output.stderr).to_string();
-      warn!(?error, "upload image failed");
-      Err(ClusterError::UploadFailed(error))
+    .await;
+
+    if let Err(error) = tokio::fs::remove_file(&file_path).await
+      && error.kind() != std::io::ErrorKind::NotFound
+    {
+      warn!(?file_path, ?error, "failed to remove temporary image file");
     }
+
+    result
   }
 }
 
