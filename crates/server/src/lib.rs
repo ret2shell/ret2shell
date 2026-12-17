@@ -1,6 +1,6 @@
 use std::{io::Write, net::SocketAddr, process};
 
-use axum::{ServiceExt, extract::Request};
+use axum::{Router, ServiceExt, extract::Request};
 use hyper_util::{client::legacy::connect::HttpConnector, rt::TokioExecutor};
 use owo_colors::OwoColorize;
 use r2s_config::GlobalConfig;
@@ -10,6 +10,7 @@ use r2s_event::{
 };
 use rustls::crypto;
 use tokio::signal;
+use tower::ServiceExt as _;
 use tower_http::normalize_path::NormalizePath;
 use tracing::{error, info, warn};
 
@@ -119,7 +120,7 @@ pub async fn up(config: GlobalConfig) -> anyhow::Result<()> {
   info!("modules loaded, constructing router...");
 
   let router = routes::initialize(config.server.clone(), state.clone()).await?;
-  let router = NormalizePath::trim_trailing_slash(router);
+  let router = normalize_paths(router, &config.server.as_ref().unwrap().api_base_path);
   info!("router constructed.");
 
   info!(">> server initialization finished <<");
@@ -263,5 +264,190 @@ async fn shutdown_signal(_state: GlobalState) {
           info!("termination signal received, shutting down...");
           std::process::exit(0);
       },
+  }
+}
+
+fn normalize_paths(router: Router, api_base_path: &str) -> Router {
+  let api_path = api_base_path.trim_end_matches('/').to_owned();
+  // Paths handled by protocol proxies or static services must reach their
+  // handlers unchanged. Add new passthrough routes here when they are mounted
+  // beneath the API prefix.
+  // https://github.com/ret2shell/ret2shell/issues/583
+  let preserved_paths = [format!("{api_path}/cluster/registry")];
+  Router::new().fallback_service(tower::service_fn(move |req: Request| {
+    let router = router.clone();
+    let path = req.uri().path();
+    let is_api = path
+      .strip_prefix(&api_path)
+      .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
+    let is_preserved = preserved_paths.iter().any(|prefix| {
+      path
+        .strip_prefix(prefix)
+        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
+    });
+    let preserve_path = !is_api || is_preserved;
+    async move {
+      if preserve_path {
+        router.oneshot(req).await
+      } else {
+        NormalizePath::trim_trailing_slash(router)
+          .oneshot(req)
+          .await
+      }
+    }
+  }))
+}
+
+#[cfg(test)]
+mod tests {
+  use axum::{
+    body::{Body, to_bytes},
+    http::Method,
+    routing::any,
+  };
+
+  use super::*;
+
+  #[tokio::test]
+  async fn preserves_registry_paths_and_queries() {
+    for base in ["/api", "/custom/api"] {
+      let router = normalize_paths(
+        Router::new().nest(
+          &format!("{base}/cluster/registry"),
+          Router::new().route(
+            "/{*path}",
+            any(|req: Request| async move { format!("{} {}", req.method(), req.uri()) }),
+          ),
+        ),
+        base,
+      );
+      for (method, path) in [
+        (Method::POST, "/v2/bucket/test/blobs/uploads/"),
+        (
+          Method::POST,
+          "/v2/bucket/test/blobs/uploads/?mount=sha256%3Aabc&from=other",
+        ),
+        (
+          Method::PATCH,
+          "/v2/bucket/test/blobs/uploads/uuid?_state=abc%2Fdef",
+        ),
+        (
+          Method::PUT,
+          "/v2/bucket/test/blobs/uploads/uuid?digest=sha256%3Aabc",
+        ),
+        (Method::PUT, "/v2/bucket/test/manifests/latest"),
+      ] {
+        let response = router
+          .clone()
+          .oneshot(
+            Request::builder()
+              .method(method.clone())
+              .uri(format!("{base}/cluster/registry{path}"))
+              .body(Body::empty())
+              .unwrap(),
+          )
+          .await
+          .unwrap();
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(body.as_ref(), format!("{method} {path}").as_bytes());
+      }
+    }
+  }
+
+  #[tokio::test]
+  async fn normalizes_other_paths() {
+    let router = normalize_paths(
+      Router::new().route(
+        "/{*path}",
+        any(|req: Request| async move { req.uri().to_string() }),
+      ),
+      "/api",
+    );
+    for path in ["/api/ping", "/api/cluster/registry-other"] {
+      let response = router
+        .clone()
+        .oneshot(
+          Request::builder()
+            .uri(format!("{path}/?key=a%2Fb"))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+      let body = to_bytes(response.into_body(), 4096).await.unwrap();
+      assert_eq!(body.as_ref(), format!("{path}?key=a%2Fb").as_bytes());
+    }
+  }
+  #[tokio::test]
+  async fn preserves_frontend_proxy_paths() {
+    for base in ["/api", "/custom/api"] {
+      let router = normalize_paths(
+        Router::new().route(
+          "/{*path}",
+          any(|req: Request| async move { format!("{} {}", req.method(), req.uri()) }),
+        ),
+        base,
+      );
+      for path in ["/web/", "/api-other/", "/custom/api-other/"] {
+        let uri = format!("{path}?key=a%2Fb");
+        let response = router
+          .clone()
+          .oneshot(
+            Request::builder()
+              .method(Method::POST)
+              .uri(&uri)
+              .body(Body::empty())
+              .unwrap(),
+          )
+          .await
+          .unwrap();
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(body.as_ref(), format!("POST {uri}").as_bytes());
+      }
+    }
+  }
+
+  #[tokio::test]
+  async fn static_directory_redirect_terminates() {
+    use axum::http::{StatusCode, header::LOCATION};
+    use tower_http::services::{ServeDir, ServeFile};
+    let root = std::env::temp_dir().join(format!("ret2shell-static-{}", nanoid::nanoid!()));
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(root.join("index.html"), "spa").unwrap();
+    std::fs::write(root.join("assets/index.html"), "directory").unwrap();
+    let router = normalize_paths(
+      Router::new().fallback_service(
+        ServeDir::new(&root)
+          .precompressed_gzip()
+          .fallback(ServeFile::new(root.join("index.html"))),
+      ),
+      "/api",
+    );
+    let response = router
+      .clone()
+      .oneshot(
+        Request::builder()
+          .uri("/assets?key=a%2Fb")
+          .body(Body::empty())
+          .unwrap(),
+      )
+      .await
+      .unwrap();
+    assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    let location = response.headers()[LOCATION].to_str().unwrap();
+    assert_eq!(location, "/assets/?key=a%2Fb");
+    let response = router
+      .oneshot(
+        Request::builder()
+          .uri(location)
+          .body(Body::empty())
+          .unwrap(),
+      )
+      .await
+      .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), 4096).await.unwrap();
+    assert_eq!(body.as_ref(), b"directory");
+    std::fs::remove_dir_all(root).unwrap();
   }
 }
