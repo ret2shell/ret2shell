@@ -62,7 +62,9 @@ pub(super) async fn get_challenge_solves_status(
     None,
     None,
     None,
-    team.is_none(),
+    // During a live game, solve counts are team based. Teamless submissions
+    // (for example, an admin testing a flag) must not increase that count.
+    !game.in_progress() && team.is_none(),
   )
   .await?;
   let solved = if let Some(team) = team {
