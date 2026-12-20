@@ -20,7 +20,7 @@
       forAllSystems = lib.genAttrs nixpkgs.lib.systems.flakeExposed;
       overlays = [ (import rust-overlay) ];
       pkgsBySystem = forAllSystems (system: import nixpkgs { inherit system overlays; });
-      rustToolchain = pkgs: pkgs.rust-bin.stable."1.98.1".default;
+      rustToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".default;
       nodejsFor = pkgs: pkgs.nodejs_24;
       pnpmFor = pkgs: pkgs.pnpm_12;
     in

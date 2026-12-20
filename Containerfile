@@ -1,4 +1,4 @@
-FROM rust:1.98-alpine AS server
+FROM rust:1.100.1-alpine AS server
 
 # webauthn-rs 0.6 switched to pure-rust crypto, so the server links no
 # OpenSSL and the musl binary stays fully static.
