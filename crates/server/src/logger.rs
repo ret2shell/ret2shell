@@ -14,6 +14,7 @@ use std::{
 use axum::{body::Body, http::Request};
 use chrono::{Datelike, Utc};
 use flate2::{Compression, write::GzEncoder};
+use futures::StreamExt;
 use hyper_util::{
   client::legacy::{Client, connect::HttpConnector},
   rt::TokioExecutor,
@@ -150,9 +151,20 @@ async fn run_vl_worker(
     // Send and consume the response body to allow connection reuse
     match client.request(req).await {
       Ok(resp) => {
-        if !resp.status().is_success() {
+        let status = resp.status();
+        let mut response_body = Body::new(resp.into_body()).into_data_stream();
+        while let Some(chunk) = response_body.next().await {
+          if let Err(error) = chunk {
+            error!(
+              ?error,
+              "failed to consume response body from victoria logs server"
+            );
+            break;
+          }
+        }
+        if !status.is_success() {
           error!(
-            ?resp,
+            ?status,
             "remote victoria logs server returned non-success status"
           );
         }
