@@ -304,6 +304,7 @@ mod tests {
   };
 
   use super::*;
+  use crate::middleware::original_uri;
 
   #[tokio::test]
   async fn preserves_registry_paths_and_queries() {
@@ -314,12 +315,7 @@ mod tests {
           Router::new().route(
             "/{*path}",
             any(|req: Request| async move {
-              let path_query = req
-                .extensions()
-                .get::<OriginalUri>()
-                .map(|original| original.path_and_query_relative(req.uri()))
-                .unwrap_or_else(|| req.uri().to_string());
-              format!("{} {}", req.method(), path_query)
+              format!("{} {}", req.method(), original_uri::path_and_query(&req))
             }),
           ),
         ),
