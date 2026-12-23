@@ -15,7 +15,7 @@ use tracing::{debug, info, warn};
 use crate::{
   middleware::{
     auth::{self, Token},
-    original_uri,
+    pre_normalize_uri,
   },
   traits::{GlobalState, HTTPClient, ResponseError},
 };
@@ -110,7 +110,7 @@ async fn proxy_to_registry(
   let protocol = if registry.insecure { "http" } else { "https" };
   let registry_url = registry.server.clone();
   let path = req.uri().path();
-  let path_query = original_uri::path_and_query(&req);
+  let path_query = pre_normalize_uri::path_and_query(&req);
   let req_headers = req.headers().clone();
 
   let path = path.trim_start_matches("/");

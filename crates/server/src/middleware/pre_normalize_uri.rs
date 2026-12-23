@@ -6,9 +6,9 @@ use axum::http::{Request, Uri};
 /// full original URI and lets handlers reconstruct the path and query relative
 /// to their current nested router.
 #[derive(Clone, Debug)]
-pub struct OriginalUri(pub Uri);
+pub struct PreNormalizeUri(pub Uri);
 
-impl OriginalUri {
+impl PreNormalizeUri {
   /// Returns the original path and query relative to the current nested router.
   ///
   /// `current_uri` must be the normalized URI visible in the handler. Path
@@ -36,7 +36,7 @@ impl OriginalUri {
 pub fn path_and_query<B>(req: &Request<B>) -> String {
   req
     .extensions()
-    .get::<OriginalUri>()
+    .get::<PreNormalizeUri>()
     .map(|original| original.path_and_query_relative(req.uri()))
     .unwrap_or_else(|| {
       req
@@ -55,7 +55,7 @@ mod tests {
 
   #[test]
   fn restores_trailing_slash_and_query() {
-    let original = OriginalUri(Uri::from_static(
+    let original = PreNormalizeUri(Uri::from_static(
       "/api/cluster/registry/v2/bucket/test/blobs/uploads/?mount=sha256%3Aabc",
     ));
     let current = Uri::from_static("/v2/bucket/test/blobs/uploads");
@@ -68,7 +68,7 @@ mod tests {
 
   #[test]
   fn restores_multiple_trailing_slashes() {
-    let original = OriginalUri(Uri::from_static(
+    let original = PreNormalizeUri(Uri::from_static(
       "/api/cluster/registry/v2/bucket/test/blobs/uploads//",
     ));
     let current = Uri::from_static("/v2/bucket/test/blobs/uploads");
@@ -81,7 +81,7 @@ mod tests {
 
   #[test]
   fn preserves_path_without_trailing_slash_or_query() {
-    let original = OriginalUri(Uri::from_static(
+    let original = PreNormalizeUri(Uri::from_static(
       "/api/cluster/registry/v2/bucket/test/manifests/latest",
     ));
     let current = Uri::from_static("/v2/bucket/test/manifests/latest");
@@ -94,7 +94,7 @@ mod tests {
 
   #[test]
   fn preserves_root_path_and_query() {
-    let original = OriginalUri(Uri::from_static("/api/cluster/registry/v2/?bucket=test"));
+    let original = PreNormalizeUri(Uri::from_static("/api/cluster/registry/v2/?bucket=test"));
     let current = Uri::from_static("/v2");
 
     assert_eq!(
@@ -104,15 +104,17 @@ mod tests {
   }
 
   #[test]
-  fn request_helper_prefers_original_uri_extension() {
+  fn request_helper_prefers_pre_normalize_uri_extension() {
     let mut req = Request::builder()
       .method(Method::POST)
       .uri("http://registry.example/v2/bucket/test/blobs/uploads")
       .body(())
       .unwrap();
-    req.extensions_mut().insert(OriginalUri(Uri::from_static(
-      "/api/cluster/registry/v2/bucket/test/blobs/uploads/?mount=sha256%3Aabc",
-    )));
+    req
+      .extensions_mut()
+      .insert(PreNormalizeUri(Uri::from_static(
+        "/api/cluster/registry/v2/bucket/test/blobs/uploads/?mount=sha256%3Aabc",
+      )));
 
     assert_eq!(
       path_and_query(&req),

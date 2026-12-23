@@ -14,7 +14,7 @@ use tower::ServiceExt as _;
 use tower_http::normalize_path::NormalizePath;
 use tracing::{error, info, warn};
 
-use crate::{middleware::original_uri::OriginalUri, traits::GlobalState};
+use crate::{middleware::pre_normalize_uri::PreNormalizeUri, traits::GlobalState};
 
 mod logger;
 mod middleware;
@@ -270,7 +270,7 @@ async fn shutdown_signal(_state: GlobalState) {
 fn normalize_paths(router: Router, api_base_path: &str) -> Router {
   let api_path = api_base_path.trim_end_matches('/').to_owned();
   // Native API routes normalize trailing slashes before matching. Protocol
-  // proxies preserve their original path/query via the `OriginalUri`
+  // proxies preserve their original path/query via the `PreNormalizeUri`
   // extension instead of maintaining a path exemption list.
   // https://github.com/ret2shell/ret2shell/issues/583
   Router::new().fallback_service(tower::service_fn(move |mut req: Request| {
@@ -280,8 +280,8 @@ fn normalize_paths(router: Router, api_base_path: &str) -> Router {
       .strip_prefix(&api_path)
       .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
     if is_api {
-      let original_uri = OriginalUri(req.uri().clone());
-      req.extensions_mut().insert(original_uri);
+      let pre_normalize_uri = PreNormalizeUri(req.uri().clone());
+      req.extensions_mut().insert(pre_normalize_uri);
     }
     async move {
       if is_api {
@@ -304,7 +304,7 @@ mod tests {
   };
 
   use super::*;
-  use crate::middleware::original_uri;
+  use crate::middleware::pre_normalize_uri;
 
   #[tokio::test]
   async fn preserves_registry_paths_and_queries() {
@@ -315,7 +315,11 @@ mod tests {
           Router::new().route(
             "/{*path}",
             any(|req: Request| async move {
-              format!("{} {}", req.method(), original_uri::path_and_query(&req))
+              format!(
+                "{} {}",
+                req.method(),
+                pre_normalize_uri::path_and_query(&req)
+              )
             }),
           ),
         ),
