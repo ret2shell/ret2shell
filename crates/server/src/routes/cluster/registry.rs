@@ -13,7 +13,10 @@ use r2s_migrator::Database;
 use tracing::{debug, info, warn};
 
 use crate::{
-  middleware::auth::{self, Token},
+  middleware::{
+    auth::{self, Token},
+    original_uri::OriginalUri,
+  },
   traits::{GlobalState, HTTPClient, ResponseError},
 };
 
@@ -108,10 +111,10 @@ async fn proxy_to_registry(
   let registry_url = registry.server.clone();
   let path = req.uri().path();
   let path_query = req
-    .uri()
-    .path_and_query()
-    .map(|pq| pq.as_str())
-    .unwrap_or(path);
+    .extensions()
+    .get::<OriginalUri>()
+    .map(|original| original.path_and_query_relative(req.uri()))
+    .unwrap_or_else(|| req.uri().to_string());
   let req_headers = req.headers().clone();
 
   let path = path.trim_start_matches("/");

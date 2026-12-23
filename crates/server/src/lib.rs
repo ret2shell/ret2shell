@@ -14,7 +14,7 @@ use tower::ServiceExt as _;
 use tower_http::normalize_path::NormalizePath;
 use tracing::{error, info, warn};
 
-use crate::traits::GlobalState;
+use crate::{middleware::original_uri::OriginalUri, traits::GlobalState};
 
 mod logger;
 mod middleware;
@@ -269,30 +269,27 @@ async fn shutdown_signal(_state: GlobalState) {
 
 fn normalize_paths(router: Router, api_base_path: &str) -> Router {
   let api_path = api_base_path.trim_end_matches('/').to_owned();
-  // Paths handled by protocol proxies or static services must reach their
-  // handlers unchanged. Add new passthrough routes here when they are mounted
-  // beneath the API prefix.
+  // Native API routes normalize trailing slashes before matching. Protocol
+  // proxies preserve their original path/query via the `OriginalUri`
+  // extension instead of maintaining a path exemption list.
   // https://github.com/ret2shell/ret2shell/issues/583
-  let preserved_paths = [format!("{api_path}/cluster/registry")];
-  Router::new().fallback_service(tower::service_fn(move |req: Request| {
+  Router::new().fallback_service(tower::service_fn(move |mut req: Request| {
     let router = router.clone();
     let path = req.uri().path();
     let is_api = path
       .strip_prefix(&api_path)
       .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'));
-    let is_preserved = preserved_paths.iter().any(|prefix| {
-      path
-        .strip_prefix(prefix)
-        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
-    });
-    let preserve_path = !is_api || is_preserved;
+    if is_api {
+      let original_uri = OriginalUri(req.uri().clone());
+      req.extensions_mut().insert(original_uri);
+    }
     async move {
-      if preserve_path {
-        router.oneshot(req).await
-      } else {
+      if is_api {
         NormalizePath::trim_trailing_slash(router)
           .oneshot(req)
           .await
+      } else {
+        router.oneshot(req).await
       }
     }
   }))
@@ -316,7 +313,14 @@ mod tests {
           &format!("{base}/cluster/registry"),
           Router::new().route(
             "/{*path}",
-            any(|req: Request| async move { format!("{} {}", req.method(), req.uri()) }),
+            any(|req: Request| async move {
+              let path_query = req
+                .extensions()
+                .get::<OriginalUri>()
+                .map(|original| original.path_and_query_relative(req.uri()))
+                .unwrap_or_else(|| req.uri().to_string());
+              format!("{} {}", req.method(), path_query)
+            }),
           ),
         ),
         base,
