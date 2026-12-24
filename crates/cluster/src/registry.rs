@@ -1,6 +1,6 @@
 use std::{
   collections::HashMap,
-  path::Path,
+  path::{Path, PathBuf},
   sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -18,6 +18,20 @@ use tracing::{debug, info, warn};
 use crate::ClusterError;
 
 static UPLOAD_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+struct TempFileGuard {
+  path: PathBuf,
+}
+
+impl Drop for TempFileGuard {
+  fn drop(&mut self) {
+    if let Err(error) = std::fs::remove_file(&self.path)
+      && error.kind() != std::io::ErrorKind::NotFound
+    {
+      warn!(path=?self.path, ?error, "failed to remove temporary image file");
+    }
+  }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Registry {
@@ -184,7 +198,10 @@ impl Registry {
         file_path.to_string_lossy().to_string(),
       ));
     }
-    let result = async {
+    let _temp_file = TempFileGuard {
+      path: file_path.clone(),
+    };
+    async {
       let mut file = tokio::fs::File::create(&file_path).await?;
       debug!(path=?file_path, "uploading file to path");
       tokio::io::copy(&mut stdin, &mut file).await?;
@@ -202,6 +219,7 @@ impl Registry {
         args.push("--dest-tls-verify=false".to_string());
       }
       let output = Command::new("skopeo")
+        .kill_on_drop(true)
         .current_dir(&tmp_dir)
         .args(&args)
         .output()
@@ -215,15 +233,7 @@ impl Registry {
         Err(ClusterError::UploadFailed(error))
       }
     }
-    .await;
-
-    if let Err(error) = tokio::fs::remove_file(&file_path).await
-      && error.kind() != std::io::ErrorKind::NotFound
-    {
-      warn!(?file_path, ?error, "failed to remove temporary image file");
-    }
-
-    result
+    .await
   }
 }
 
