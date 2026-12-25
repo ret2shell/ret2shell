@@ -9,7 +9,7 @@ use axum::{
 };
 use r2s_bucket::{
   Bucket,
-  game::{Milestone, Milestones},
+  game::{GameBucket, Milestone, Milestones},
 };
 use r2s_database::{challenge, challenge_milestone, game, user::Permission};
 use r2s_migrator::Database;
@@ -18,6 +18,7 @@ use sea_orm::{DatabaseTransaction, TransactionTrait};
 use tower_http::request_id::RequestId;
 use validator::Validate;
 
+use super::layout;
 use crate::{
   middleware::{
     auth::{self, Token},
@@ -85,15 +86,15 @@ pub(super) async fn create_milestone(
     },
   )
   .await?;
-  write_milestones_to_bucket(
-    &txn,
+  commit_milestones(
+    txn,
     &bucket,
     &game,
     &token,
     format!(":sparkles: create milestone {}", milestone.name),
+    LayoutChange::None,
   )
   .await?;
-  txn.commit().await?;
   queue
     .publish(
       SCOREBOARD_TOPIC,
@@ -152,15 +153,15 @@ pub(super) async fn update_milestone(
     },
   )
   .await?;
-  write_milestones_to_bucket(
-    &txn,
+  commit_milestones(
+    txn,
     &bucket,
     &game,
     &token,
     format!(":recycle: update milestone {}", milestone.name),
+    LayoutChange::Update(milestone.id),
   )
   .await?;
-  txn.commit().await?;
   queue
     .publish(
       SCOREBOARD_TOPIC,
@@ -181,15 +182,15 @@ pub(super) async fn delete_milestone(
   ensure_milestone_in_game(&game, &milestone)?;
   let txn = db.conn.begin().await?;
   challenge_milestone::delete(&txn, milestone.id).await?;
-  write_milestones_to_bucket(
-    &txn,
+  commit_milestones(
+    txn,
     &bucket,
     &game,
     &token,
     format!(":fire: delete milestone {}", milestone.name),
+    LayoutChange::Delete(milestone.id),
   )
   .await?;
-  txn.commit().await?;
   queue
     .publish(
       SCOREBOARD_TOPIC,
@@ -209,15 +210,15 @@ pub(super) async fn delete_milestones(
 ) -> Result<impl IntoResponse, crate::traits::ResponseError> {
   let txn = db.conn.begin().await?;
   challenge_milestone::delete_by_game_id(&txn, game.id).await?;
-  write_milestones_to_bucket(
-    &txn,
+  commit_milestones(
+    txn,
     &bucket,
     &game,
     &token,
     ":fire: delete all milestones".to_owned(),
+    LayoutChange::DeleteAll,
   )
   .await?;
-  txn.commit().await?;
   queue
     .publish(
       SCOREBOARD_TOPIC,
@@ -229,14 +230,50 @@ pub(super) async fn delete_milestones(
   Ok(())
 }
 
+enum LayoutChange {
+  None,
+  Update(i64),
+  Delete(i64),
+  DeleteAll,
+}
+
+async fn commit_milestones(
+  txn: DatabaseTransaction, bucket: &Bucket, game: &game::Model, token: &Token, message: String,
+  change: LayoutChange,
+) -> Result<(), ResponseError> {
+  let game_bucket = super::get_game_bucket_mut(bucket, game).await?;
+  write_milestones_to_bucket(&txn, &game_bucket, game.id).await?;
+  if !matches!(change, LayoutChange::None) {
+    let mut map = layout::get_map(&txn, game.id).await?;
+    let (export, removed) = match change {
+      LayoutChange::None => (false, false),
+      // The DB key stays the same for a web rename, but the Git key changes.
+      LayoutChange::Update(id) => (map.milestones.contains_key(&id), false),
+      LayoutChange::Delete(id) => (false, map.milestones.remove(&id).is_some()),
+      LayoutChange::DeleteAll => {
+        let removed = !map.milestones.is_empty();
+        map.milestones.clear();
+        (false, removed)
+      }
+    };
+    if export || removed {
+      layout::write_bucket_map(&txn, game.id, &game_bucket, &map).await?;
+    }
+    if removed {
+      game::set_milestone_map(&txn, game.id, map).await?;
+    }
+  }
+  layout::commit_bucket(txn, &game_bucket, token, message).await
+}
+
 /// Mirrors the milestones of the game into the `milestones.toml` of the game
 /// bucket. Prerequisites are stored as challenge bucket names because
 /// challenge ids are not persistent across databases.
 async fn write_milestones_to_bucket(
-  txn: &DatabaseTransaction, bucket: &Bucket, game: &game::Model, token: &Token, message: String,
-) -> Result<(), crate::traits::ResponseError> {
-  let milestones = challenge_milestone::get_list(txn, game.id).await?;
-  let challenges: BTreeMap<i64, challenge::Model> = challenge::get_full_list(txn, game.id)
+  txn: &DatabaseTransaction, game_bucket: &GameBucket, game_id: i64,
+) -> Result<(), ResponseError> {
+  let milestones = challenge_milestone::get_list(txn, game_id).await?;
+  let challenges: BTreeMap<i64, challenge::Model> = challenge::get_full_list(txn, game_id)
     .await?
     .into_iter()
     .map(|challenge| (challenge.id, challenge))
@@ -265,18 +302,10 @@ async fn write_milestones_to_bucket(
     });
   }
 
-  let game_bucket = super::get_game_bucket_mut(bucket, game).await?;
   game_bucket
     .set_milestones(Milestones {
       milestones: bucket_milestones,
     })
-    .await?;
-  game_bucket
-    .commit(
-      message,
-      &token.account,
-      format!("{}@private.ret.sh.cn", token.account),
-    )
     .await?;
   Ok(())
 }

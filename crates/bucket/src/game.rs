@@ -1,4 +1,5 @@
 use std::{
+  collections::BTreeMap,
   fs::OpenOptions,
   io::ErrorKind,
   path::{Path, PathBuf},
@@ -10,7 +11,7 @@ use heck::ToSnakeCase;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_repr::{Deserialize_repr, Serialize_repr};
-use tokio::fs::{read_to_string, remove_dir_all, write};
+use tokio::fs::{read_to_string, remove_dir_all, remove_file, write};
 use tracing::error;
 
 use crate::{
@@ -99,6 +100,26 @@ pub struct Milestone {
 pub struct Milestones {
   #[serde(default)]
   pub milestones: Vec<Milestone>,
+}
+
+pub const MILESTONE_MAP_FILE: &str = "milestone-map.toml";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GridPosition {
+  pub col: i32,
+  pub row: i32,
+}
+
+/// Sparse positions keyed by challenge bucket and milestone name, not database
+/// IDs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MilestoneMap {
+  #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+  pub challenges: BTreeMap<String, GridPosition>,
+  #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+  pub milestones: BTreeMap<String, GridPosition>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -277,6 +298,31 @@ impl GameBucket {
     Ok(config)
   }
 
+  pub async fn milestone_map(&self) -> Result<MilestoneMap, BucketError> {
+    match read_to_string(self.path.join(MILESTONE_MAP_FILE)).await {
+      Ok(content) => Ok(toml::from_str(&content)?),
+      Err(err) if err.kind() == ErrorKind::NotFound => Ok(MilestoneMap::default()),
+      Err(err) => Err(err.into()),
+    }
+  }
+
+  pub async fn set_milestone_map(&self, map: &MilestoneMap) -> Result<(), BucketError> {
+    if self.lock.is_none() {
+      return Err(BucketError::NeedLocking);
+    }
+    let path = self.path.join(MILESTONE_MAP_FILE);
+    if map.challenges.is_empty() && map.milestones.is_empty() {
+      match remove_file(path).await {
+        Ok(()) => {}
+        Err(err) if err.kind() == ErrorKind::NotFound => {}
+        Err(err) => return Err(err.into()),
+      }
+    } else {
+      write(path, toml::to_string_pretty(map)?).await?;
+    }
+    Ok(())
+  }
+
   pub async fn create(&self, challenge: Value) -> Result<challenge::ChallengeBucket, BucketError> {
     if self.lock.is_none() {
       return Err(BucketError::NeedLocking);
@@ -339,7 +385,27 @@ impl Drop for GameBucket {
 
 #[cfg(test)]
 mod tests {
-  use super::{Milestone, Milestones};
+  use super::{GridPosition, Milestone, MilestoneMap, Milestones};
+
+  #[test]
+  fn milestone_map_round_trips_sparse_positions_with_quoted_names() {
+    let map = MilestoneMap {
+      challenges: [("web_01".into(), GridPosition { col: -2, row: 7 })].into(),
+      milestones: [(
+        "Phase 1. \"Intro\"".into(),
+        GridPosition { col: 3, row: -5 },
+      )]
+      .into(),
+    };
+
+    let file = toml::to_string_pretty(&map).unwrap();
+    assert_eq!(toml::from_str::<MilestoneMap>(&file).unwrap(), map);
+    assert_eq!(
+      toml::from_str::<MilestoneMap>("").unwrap(),
+      MilestoneMap::default()
+    );
+    assert!(toml::from_str::<MilestoneMap>("milsetones = {}").is_err());
+  }
 
   #[test]
   fn milestones_round_trips_through_toml() {

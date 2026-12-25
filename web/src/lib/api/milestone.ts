@@ -9,6 +9,41 @@ export async function getMilestones(game_id: number) {
   return await api.get(`${api_root}/game/${game_id}/milestone`).json<Milestone[]>();
 }
 
+export type GridPosition = { col: number; row: number };
+export type GameLayout = {
+  challenges: Record<string, GridPosition>;
+  milestones: Record<string, GridPosition>;
+};
+
+function layoutKey(gameId: number) {
+  return ["game", gameId, "layout"];
+}
+
+export function useGameLayout(gameId: () => number) {
+  return useQuery(
+    () => ({
+      queryKey: layoutKey(gameId()),
+      queryFn: async () => await api.get(`${api_root}/game/${gameId()}/layout`).json<GameLayout>(),
+    }),
+    () => inflyClient
+  );
+}
+
+export function useUpdateLayoutMutation() {
+  return useMutation(
+    () => ({
+      mutationFn: async ({ gameId, delta }: { gameId: number; delta: GameLayout }) =>
+        await api
+          .patch(`${api_root}/game/${gameId}/layout`, { json: delta })
+          .json<{ layout: GameLayout; updated: number }>(),
+      onSuccess: ({ layout }, { gameId }) => {
+        inflyClient.setQueryData(layoutKey(gameId), layout);
+      },
+    }),
+    () => inflyClient
+  );
+}
+
 /** How many of the `total` prerequisites must be solved for an unlock: `0`
  * means all of them, any positive limit is capped at the total so the
  * requirement can never become unsatisfiable. Mirrors the backend's

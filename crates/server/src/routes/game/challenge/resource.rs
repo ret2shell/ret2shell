@@ -27,7 +27,7 @@ use validator::Validate;
 
 use crate::{
   middleware::auth::{Token, is_game_admin},
-  routes::game::lifecycle,
+  routes::game::{layout, lifecycle},
   traits::{GlobalState, ResponseError},
   utility::pagination::{DEFAULT_PAGE_SIZE, DEFAULT_SUBMISSION_PAGE_SIZE, page, page_size},
 };
@@ -478,14 +478,18 @@ pub(super) async fn delete_challenge(
         )))?,
     )
     .await?;
-  game_bucket
-    .commit(
-      format!(":fire: delete challenge {}", challenge.name),
-      &token.account,
-      format!("{}@private.ret.sh.cn", token.account),
-    )
-    .await?;
-  txn.commit().await?;
+  let mut map = layout::get_map(&txn, game.id).await?;
+  if map.challenges.remove(&challenge.id).is_some() {
+    layout::write_bucket_map(&txn, game.id, &game_bucket, &map).await?;
+    game::set_milestone_map(&txn, game.id, map).await?;
+  }
+  layout::commit_bucket(
+    txn,
+    &game_bucket,
+    &token,
+    format!(":fire: delete challenge {}", challenge.name),
+  )
+  .await?;
   cache.at("challenge").del(challenge.id).await.ok();
 
   Ok(())

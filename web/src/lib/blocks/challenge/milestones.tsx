@@ -7,10 +7,13 @@ import {
 import { useGame, useSelfSolves } from "@api/game";
 import { uploadMedia } from "@api/media";
 import {
+  type GameLayout,
   requiredPrerequisiteCount,
   useCreateMilestoneMutation,
   useDeleteMilestoneMutation,
+  useGameLayout,
   useMilestones,
+  useUpdateLayoutMutation,
   useUpdateMilestoneMutation,
 } from "@api/milestone";
 import { Dialog } from "@ark-ui/solid";
@@ -45,6 +48,7 @@ import {
   untrack,
 } from "solid-js";
 import { Portal } from "solid-js/web";
+import { overlayManualPositions } from "./milestone-layout";
 import UnlockLimitSlider from "./unlock-limit-slider";
 
 const NODE_W = 224;
@@ -968,6 +972,7 @@ export default function Milestones(props: { gameId: number }) {
   const game = useGame({ id: () => props.gameId });
   const challenges = useChallenges({ game_id: () => props.gameId });
   const milestones = useMilestones({ game_id: () => props.gameId });
+  const layout = useGameLayout(() => props.gameId);
   const solves = useSelfSolves({ game_id: () => props.gameId });
 
   const admin = createMemo(() => isAdminOfGame(game.data));
@@ -1081,36 +1086,52 @@ export default function Milestones(props: { gameId: number }) {
     return { nodes, edges, selected: sel };
   });
 
-  const dirty = createMemo(() => {
+  const savedPositions = createMemo(() => {
+    const result: Record<string, NodePos> = {};
+    for (const [id, { col, row }] of Object.entries(layout.data?.challenges ?? {})) {
+      result[`c${id}`] = { x: columnX(col), y: row * GRID_Y };
+    }
+    for (const [id, { col, row }] of Object.entries(layout.data?.milestones ?? {})) {
+      result[`m${id}`] = { x: columnX(col), y: row * GRID_Y };
+    }
+    return result;
+  });
+
+  // Keep the coordinates from pointerup, not later adjustments made by the
+  // automatic overlap pass. Only these entries are sent by a save.
+  const [movedPositions, setMovedPositions] = createSignal<Record<string, NodePos>>({});
+
+  const edgesDirty = createMemo(() => {
     const pack = (list: Edge[]) => list.map(edgeKey).sort().join("|");
     return pack(validEdges()) !== pack(baseline().filter(isValidEdge));
   });
+  const dirty = createMemo(() => edgesDirty() || Object.keys(movedPositions()).length > 0);
 
   // follow server state whenever there is no local unsaved edit
   createEffect(
     on(baseEdges, (server) => {
-      if (untrack(dirty)) return;
+      if (untrack(edgesDirty)) return;
       setBaseline(server);
       setEdges(server);
     })
   );
 
-  // node positions are intentionally session-only: every page open re-runs
-  // the auto layout, so admins always preview the same graph players see
   const [positions, setPositions] = createSignal<Record<string, NodePos>>({});
 
-  // layout nodes that do not have a position yet; wait until both queries
-  // resolve, otherwise nodes arriving first would be laid out with an empty
-  // edge set and pile up in the first column. edges are derived from
-  // baseEdges (a pure data memo) instead of the synced edge signal, because
-  // the sync effect may run after this one within the same update
+  // Wait for the graph and the optional layout before its first placement.
+  // Sparse saved positions must not seed incrementalLayout: doing so would
+  // change the automatic positions of unrelated nodes.
   createEffect(
-    on(nodes, (ns) => {
-      if (!challenges.data || !milestones.data) return;
-      const current = untrack(() => baseEdges().filter(isValidEdge));
+    on([nodes, () => layout.isPending, () => layout.data], ([ns, pending, data], previous) => {
+      if (!challenges.data || !milestones.data || pending) return;
+      const edges = baseEdges().filter(isValidEdge);
+      const saved = savedPositions();
+      const moved = movedPositions();
       setPositions((prev) => {
-        if (ns.every((node) => prev[node.key])) return prev;
-        return autoLayout(ns, current, prev);
+        const layoutChanged = data !== previous?.[2];
+        if (!layoutChanged && ns.every((node) => prev[node.key])) return prev;
+        const automatic = autoLayout(ns, edges, layoutChanged ? {} : prev);
+        return overlayManualPositions(automatic, ns, saved, moved);
       });
     })
   );
@@ -1163,6 +1184,7 @@ export default function Milestones(props: { gameId: number }) {
   const updatePrerequisitesMutation = useUpdateChallengePrerequisitesMutation({
     silenced: true,
   });
+  const updateLayoutMutation = useUpdateLayoutMutation();
   const challengeAvatarMutation = useUpdateChallengeAvatarMutation();
   const milestoneAvatarMutation = useUpdateMilestoneMutation();
 
@@ -1260,8 +1282,8 @@ export default function Milestones(props: { gameId: number }) {
   // crosses a slot occupied by a node, that node is pushed down until the
   // line sits at the vertical center of the gap between the node and the
   // node above it (cascading within its column). pushes are monotone
-  // downward, so the resolution always converges; the node currently being
-  // dragged is exempt and wins over the lines
+  // downward, so the resolution always converges; manual positions and the
+  // node currently being dragged are exempt and win over the lines
   let draggingKey: string | null = null;
   // flow phase of the chevron texture, advanced by the rAF loop
   let flowPhase = 0;
@@ -1270,6 +1292,10 @@ export default function Milestones(props: { gameId: number }) {
     const pos = positions();
     const nm = nodeMap();
     if (edgeList.length === 0) return;
+    const saved = savedPositions();
+    const movedPositionsByKey = movedPositions();
+    const pinned = (node: GNode) =>
+      node.key === draggingKey || (!node.phantom && (saved[node.key] || movedPositionsByKey[node.key]));
     const adjusted: Record<string, NodePos> = {};
     for (const [key, p] of Object.entries(pos)) adjusted[key] = { ...p };
     let changed = false;
@@ -1286,7 +1312,7 @@ export default function Milestones(props: { gameId: number }) {
           const minX = Math.min(seg.ax, seg.bx);
           const maxX = Math.max(seg.ax, seg.bx);
           for (const node of nm.values()) {
-            if (node.key === edge.from || node.key === edge.to || node.key === draggingKey) continue;
+            if (node.key === edge.from || node.key === edge.to || pinned(node)) continue;
             const np = adjusted[node.key];
             if (!np) continue;
             if (np.x + NODE_W / 2 <= minX + 2 || np.x - NODE_W / 2 >= maxX - 2) continue;
@@ -1324,7 +1350,7 @@ export default function Milestones(props: { gameId: number }) {
         for (const node of members) {
           const np = adjusted[node.key];
           const half = node.h / 2;
-          if (node.key !== draggingKey && np.y - half < prevBottom + GAP_Y) {
+          if (!pinned(node) && np.y - half < prevBottom + GAP_Y) {
             np.y = prevBottom + GAP_Y + half;
             moved = true;
             changed = true;
@@ -1698,7 +1724,14 @@ export default function Milestones(props: { gameId: number }) {
     const onUp = () => {
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
+      const wasDragging = draggingKey === node.key;
       draggingKey = null;
+      if (wasDragging && !node.phantom) {
+        const position = positions()[node.key];
+        if (position && (position.x !== startPos.x || position.y !== startPos.y)) {
+          setMovedPositions((prev) => ({ ...prev, [node.key]: position }));
+        }
+      }
       if (!moved) {
         // a click selects the node and highlights its ancestor chain; the
         // former click action (detail dialog / challenge page) moved to
@@ -1796,16 +1829,21 @@ export default function Milestones(props: { gameId: number }) {
   }
 
   function resetChanges() {
-    setEdges(baseline().filter(isValidEdge));
+    const restored = baseline().filter(isValidEdge);
+    setEdges(restored);
     setSelectedEdge(null);
+    if (Object.keys(movedPositions()).length > 0) {
+      setMovedPositions({});
+      const ns = nodes();
+      setPositions(overlayManualPositions(fullLayout(ns, restored), ns, savedPositions(), {}));
+    }
   }
 
-  // re-run the full layout over the current unsaved graph; positions are
-  // session-only, so this never touches the saved prerequisites
+  // Recompute automatic positions without discarding manual placement.
   function tidy() {
     const ns = nodes();
     if (ns.length === 0) return;
-    setPositions(fullLayout(ns, validEdges()));
+    setPositions(overlayManualPositions(fullLayout(ns, validEdges()), ns, savedPositions(), movedPositions()));
     fitView();
   }
 
@@ -1863,45 +1901,65 @@ export default function Milestones(props: { gameId: number }) {
   }
 
   async function onSave() {
+    const saveEdges = edgesDirty();
     const prereqs = prerequisitesByNode();
+    const moved = movedPositions();
     setSaving(true);
     let count = 0;
     try {
-      for (const m of milestones.data ?? []) {
-        const next = [...(prereqs.get(`m${m.id}`) ?? [])].sort((a, b) => a - b);
-        const prev = [...m.prerequisites].sort((a, b) => a - b);
-        if (next.join(",") === prev.join(",")) continue;
-        await updateMilestoneMutation.mutateAsync({
-          game_id: props.gameId,
-          milestone: { ...m, prerequisites: next },
-        });
-        count++;
+      if (Object.keys(moved).length > 0) {
+        const delta: GameLayout = { challenges: {}, milestones: {} };
+        for (const [key, at] of Object.entries(moved)) {
+          const node = nodeMap().get(key);
+          if (!node || node.phantom) continue;
+          const positions = node.kind === "milestone" ? delta.milestones : delta.challenges;
+          positions[node.id] = { col: columnOf(at.x), row: Math.round(at.y / GRID_Y) };
+        }
+        if (Object.keys(delta.challenges).length || Object.keys(delta.milestones).length) {
+          const saved = await updateLayoutMutation.mutateAsync({ gameId: props.gameId, delta });
+          count += saved.updated;
+        }
+        setMovedPositions((prev) => Object.fromEntries(Object.entries(prev).filter(([key, at]) => moved[key] !== at)));
       }
-      for (const c of challenges.data?.[0] ?? []) {
-        const next = [...(prereqs.get(`c${c.id}`) ?? [])].sort((a, b) => a - b);
-        const prev = [...(c.prerequisites ?? [])].sort((a, b) => a - b);
-        if (next.join(",") === prev.join(",")) continue;
-        await updatePrerequisitesMutation.mutateAsync({
-          game_id: props.gameId,
-          challenge_id: c.id,
-          prerequisites: next,
-          unlock_limit: c.unlock_limit ?? 0,
-        });
-        count++;
+      if (saveEdges) {
+        for (const m of milestones.data ?? []) {
+          const next = [...(prereqs.get(`m${m.id}`) ?? [])].sort((a, b) => a - b);
+          const prev = [...m.prerequisites].sort((a, b) => a - b);
+          if (next.join(",") === prev.join(",")) continue;
+          await updateMilestoneMutation.mutateAsync({
+            game_id: props.gameId,
+            milestone: { ...m, prerequisites: next },
+          });
+          count++;
+        }
+        for (const c of challenges.data?.[0] ?? []) {
+          const next = [...(prereqs.get(`c${c.id}`) ?? [])].sort((a, b) => a - b);
+          const prev = [...(c.prerequisites ?? [])].sort((a, b) => a - b);
+          if (next.join(",") === prev.join(",")) continue;
+          await updatePrerequisitesMutation.mutateAsync({
+            game_id: props.gameId,
+            challenge_id: c.id,
+            prerequisites: next,
+            unlock_limit: c.unlock_limit ?? 0,
+          });
+          count++;
+        }
+        setBaseline(validEdges());
+        setSelectedEdge(null);
       }
       toastSuccess(t("challenge.milestone.editor.saved", { count }));
-      setBaseline(validEdges());
-      setSelectedEdge(null);
     } catch (err) {
       handleHttpError(err, t("general.actions.save.status.fail"));
     } finally {
       setSaving(false);
-      inflyClient.invalidateQueries({
-        queryKey: ["game", props.gameId, "challenge"],
-      });
-      inflyClient.invalidateQueries({
-        queryKey: ["game", props.gameId, "milestone"],
-      });
+      if (saveEdges) {
+        inflyClient.invalidateQueries({
+          queryKey: ["game", props.gameId, "challenge"],
+        });
+        inflyClient.invalidateQueries({
+          queryKey: ["game", props.gameId, "milestone"],
+        });
+      }
     }
   }
 
@@ -1967,7 +2025,7 @@ export default function Milestones(props: { gameId: number }) {
           </div>
         }
       >
-        <Match when={milestones.isLoading || challenges.isLoading}>
+        <Match when={milestones.isLoading || challenges.isLoading || layout.isPending}>
           <div class="flex-1 flex flex-row space-x-2 items-center justify-center">
             <LoadingTips />
           </div>
