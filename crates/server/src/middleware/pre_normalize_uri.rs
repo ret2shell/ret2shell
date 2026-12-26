@@ -12,8 +12,10 @@ impl PreNormalizeUri {
   /// Returns the original path and query relative to the current nested router.
   ///
   /// `current_uri` must be the normalized URI visible in the handler. Path
-  /// normalization only changes leading/trailing slashes and keeps the query,
-  /// so restoring the original trailing slashes and query is sufficient.
+  /// normalization only trims leading/trailing slashes and keeps the query, so
+  /// restoring the original trailing slashes and query is sufficient. Leading
+  /// duplicate slashes collapsed by normalization are intentionally not
+  /// restored.
   pub fn path_and_query_relative(&self, current_uri: &Uri) -> String {
     let original_path = self.0.path();
     let mut path = current_uri.path().to_owned();

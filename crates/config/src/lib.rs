@@ -50,6 +50,8 @@ pub enum ConfigError {
   NotFound,
   #[error("configuration file is invalid")]
   Invalid,
+  #[error("invalid server.api_base_path: {0}")]
+  InvalidApiBasePath(String),
   #[error("deserialize failed: {0}")]
   DeserializeFailed(#[from] toml::de::Error),
 }
@@ -114,6 +116,35 @@ impl GlobalConfig {
     }
     // load config from config str
     let config: GlobalConfig = toml::from_str(&config_str)?;
+    if let Some(server) = &config.server
+      && !is_valid_api_base_path(&server.api_base_path)
+    {
+      return Err(ConfigError::InvalidApiBasePath(
+        server.api_base_path.clone(),
+      ));
+    }
     Ok(config)
+  }
+}
+
+/// The API base path must be an absolute path other than root, otherwise
+/// path normalization would treat every frontend/static path as an API path.
+fn is_valid_api_base_path(path: &str) -> bool {
+  path.trim_end_matches('/').starts_with('/')
+}
+
+#[cfg(test)]
+mod tests {
+  use super::is_valid_api_base_path;
+
+  #[test]
+  fn api_base_path_rejects_root_and_relative_paths() {
+    assert!(is_valid_api_base_path("/api"));
+    assert!(is_valid_api_base_path("/api/"));
+    assert!(is_valid_api_base_path("/custom/api"));
+    assert!(!is_valid_api_base_path(""));
+    assert!(!is_valid_api_base_path("/"));
+    assert!(!is_valid_api_base_path("//"));
+    assert!(!is_valid_api_base_path("api"));
   }
 }

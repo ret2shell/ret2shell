@@ -268,6 +268,8 @@ async fn shutdown_signal(_state: GlobalState) {
 }
 
 fn normalize_paths(router: Router, api_base_path: &str) -> Router {
+  // `api_base_path` is validated at config load to be a non-root absolute path
+  // (e.g. `/api`), so frontend/static paths are excluded from normalization.
   let api_path = api_base_path.trim_end_matches('/').to_owned();
   // Native API routes normalize trailing slashes before matching. Protocol
   // proxies preserve their original path/query via the `PreNormalizeUri`
