@@ -50,6 +50,8 @@ pub enum ConfigError {
   NotFound,
   #[error("configuration file is invalid")]
   Invalid,
+  #[error("invalid server.api_base_path: {0}")]
+  InvalidApiBasePath(String),
   #[error("deserialize failed: {0}")]
   DeserializeFailed(#[from] toml::de::Error),
 }
@@ -114,6 +116,86 @@ impl GlobalConfig {
     }
     // load config from config str
     let config: GlobalConfig = toml::from_str(&config_str)?;
+    if let Some(server) = &config.server
+      && !is_valid_api_base_path(&server.api_base_path)
+    {
+      return Err(ConfigError::InvalidApiBasePath(
+        server.api_base_path.clone(),
+      ));
+    }
     Ok(config)
+  }
+}
+
+/// The API base path must be a non-root absolute path made of plain path
+/// segments, otherwise path normalization would treat every frontend/static
+/// path as an API path. Trailing slashes are allowed and ignored. Characters
+/// interpreted by the URI or the router (whitespace, `?`, `#`, `{`, `}`, `*`,
+/// percent-encoding, ...) are rejected because they cannot match an incoming
+/// request path or would panic route registration (e.g. `{*path}` wildcards).
+fn is_valid_api_base_path(path: &str) -> bool {
+  // `/` and `//` trim to an empty string and fail the `strip_prefix` below.
+  let Some(rest) = path.trim_end_matches('/').strip_prefix('/') else {
+    return false;
+  };
+  !rest.is_empty()
+    && rest.split('/').all(|segment| {
+      !segment.is_empty()
+        && segment
+          .chars()
+          .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '~'))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+  use super::is_valid_api_base_path;
+
+  #[test]
+  fn api_base_path_rejects_root_and_relative_paths() {
+    assert!(is_valid_api_base_path("/api"));
+    assert!(is_valid_api_base_path("/api/"));
+    assert!(is_valid_api_base_path("/custom/api"));
+    assert!(!is_valid_api_base_path(""));
+    assert!(!is_valid_api_base_path("/"));
+    assert!(!is_valid_api_base_path("//"));
+    assert!(!is_valid_api_base_path("api"));
+  }
+
+  #[test]
+  fn api_base_path_accepts_plain_absolute_paths() {
+    for path in [
+      "/api",
+      "/api/",
+      "/api/v1",
+      "/custom/api",
+      "/my-api_v2.0",
+      "/~dev/api",
+    ] {
+      assert!(is_valid_api_base_path(path), "expected {path} to be valid");
+    }
+  }
+
+  #[test]
+  fn api_base_path_rejects_uri_and_router_metacharacters() {
+    for path in [
+      "/api x",
+      "/api\t",
+      "/api\n",
+      "/api?key=value",
+      "/api#fragment",
+      "/api/{*path}",
+      "/api/{id}",
+      "/api/*",
+      "/api%2Fv1",
+      "/api//v1",
+      "/api\\v1",
+      "/接口",
+    ] {
+      assert!(
+        !is_valid_api_base_path(path),
+        "expected {path} to be rejected"
+      );
+    }
   }
 }
