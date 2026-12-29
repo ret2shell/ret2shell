@@ -59,15 +59,13 @@ let scope = pathArr[1] || "global";
       content={description}
       data-pagefind-filter="description[content]"
     />
-    {
-      keywords && keywords.length > 0 && (
-        <meta
-          name="keywords"
-          content={keywords.join(", ")}
-          data-pagefind-filter="keywords[content]"
-        />
-      )
-    }
+    {keywords && keywords.length > 0 && (
+      <meta
+        name="keywords"
+        content={keywords.join(", ")}
+        data-pagefind-filter="keywords[content]"
+      />
+    )}
     <title data-pagefind-meta="title">{title}</title>
     <slot name="head" />
     <ClientRouter />
@@ -128,21 +126,17 @@ let scope = pathArr[1] || "global";
       class="pointer-events-none fixed top-0 left-0 -z-10 h-screen w-screen object-cover opacity-10 print:hidden"
       transition:persist
     />
-    <div
-      class="pointer-events-none fixed top-0 left-0 h-screen w-screen print:hidden"
-    >
+    <div class="pointer-events-none fixed top-0 left-0 h-screen w-screen print:hidden">
       <div class="code-grid-bg" id="code-grid-bg"></div>
       <div class="code-particles-bg" id="code-particles-bg">
-        {
-          particles.map((particle) => (
-            <div
-              class="particle"
-              style={`left: ${particle.style.left}; top: -24px; animation-delay: ${particle.style.animationDelay}; animation-duration: ${particle.style.animationDuration};`}
-            >
-              {particle.textContent}
-            </div>
-          ))
-        }
+        {particles.map((particle) => (
+          <div
+            class="particle"
+            style={`left: ${particle.style.left}; top: -24px; animation-delay: ${particle.style.animationDelay}; animation-duration: ${particle.style.animationDuration};`}
+          >
+            {particle.textContent}
+          </div>
+        ))}
       </div>
     </div>
     <TitleBar />
