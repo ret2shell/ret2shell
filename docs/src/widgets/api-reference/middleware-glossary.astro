@@ -1,0 +1,34 @@
+---
+import type { MiddlewareCategorySpec } from "./types";
+
+interface Props {
+  categories: MiddlewareCategorySpec[];
+}
+
+const { categories } = Astro.props as Props;
+---
+
+<div class="middleware-grid">
+  {
+    categories.map((category) => (
+      <section class="middleware-card not-prose">
+        <h3>{category.title}</h3>
+        <div class="middleware-card-body">
+          {category.description && (
+            <p class="api-list-copy mb-4">{category.description}</p>
+          )}
+          <div class="api-list">
+            {category.items.map((item) => (
+              <div class="api-list-item">
+                <div class="api-list-head">
+                  <span class="api-chip api-status">{item.name}</span>
+                </div>
+                <p class="api-list-copy">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    ))
+  }
+</div>

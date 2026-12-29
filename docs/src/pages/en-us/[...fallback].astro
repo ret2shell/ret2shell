@@ -1,0 +1,18 @@
+---
+import { listMissingNonBlogRoutes } from "@helpers/i18n-fallback-routes";
+import FallbackRedirect from "@widgets/fallback-redirect.astro";
+
+export async function getStaticPaths() {
+  const routes = await listMissingNonBlogRoutes("en-us", "zh-cn");
+  return routes.map((fallback) => ({ params: { fallback } }));
+}
+---
+
+<FallbackRedirect
+  title="Chinese Version Available - Ret2Shell"
+  description="This page is not translated yet. Redirecting you to the Chinese version."
+  target={`/zh-cn/${Astro.params.fallback}`}
+  heading="This page is not translated yet"
+  cta="Open the Chinese page"
+  favicon="ret2shell"
+/>

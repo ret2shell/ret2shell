@@ -1,0 +1,14 @@
+---
+import ApiEndpoint from "./endpoint.astro";
+import type { ApiEndpointSpec } from "./types";
+
+interface Props {
+  items: ApiEndpointSpec[];
+}
+
+const { items } = Astro.props as Props;
+---
+
+<div class="api-entry-list">
+  {items.map((item) => <ApiEndpoint item={item} />)}
+</div>

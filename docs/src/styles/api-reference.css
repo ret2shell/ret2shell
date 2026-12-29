@@ -1,0 +1,230 @@
+@layer components {
+  .api-group-block {
+    @apply my-8 space-y-3;
+  }
+
+  .api-group-header {
+    @apply flex items-center gap-3;
+  }
+
+  .api-group-dot {
+    @apply bg-primary h-2 w-2 rounded-full;
+  }
+
+  .api-group-title {
+    @apply flex-1 text-base font-bold;
+  }
+
+  .api-group-count {
+    @apply text-layer-content/60 text-base;
+  }
+
+  .api-group-description {
+    @apply text-layer-content/65 pl-5 text-base leading-7;
+  }
+
+  .api-group-list {
+    @apply border-layer-content/20 border-l pl-4;
+  }
+
+  .api-entry-list {
+    @apply space-y-0!;
+  }
+
+  .api-entry-details {
+    @apply border-b-layer-content/20 m-0! border-b p-2;
+  }
+
+  .api-entry-summary {
+    @apply flex cursor-pointer list-none items-center gap-3;
+  }
+
+  .api-entry-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .api-entry-main {
+    @apply flex min-w-0 flex-1 items-center gap-3;
+  }
+
+  .api-method-badge {
+    @apply inline w-16 shrink-0 text-base leading-7 font-bold uppercase;
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.14em;
+    text-underline-offset: 0.22em;
+  }
+
+  .api-method-badge.api-get {
+    @apply text-success;
+  }
+
+  .api-method-badge.api-post {
+    @apply text-primary;
+  }
+
+  .api-method-badge.api-patch {
+    @apply text-warning;
+  }
+
+  .api-method-badge.api-delete {
+    @apply text-error;
+  }
+
+  .api-method-badge.api-options {
+    @apply text-info;
+  }
+
+  .api-method-badge.api-any {
+    @apply text-info;
+  }
+
+  .api-entry-uri {
+    @apply text-layer-content block min-w-0 flex-1 overflow-x-auto bg-transparent! text-start text-base leading-7;
+  }
+
+  .api-entry-chevron {
+    @apply icon-[fluent--chevron-right-16-regular] text-layer-content/55 h-5 w-5 shrink-0 transition-transform;
+  }
+
+  details[open] > summary .api-entry-chevron {
+    transform: rotate(90deg);
+  }
+
+  .api-entry-body {
+    @apply space-y-2 pb-1 md:pl-24;
+  }
+
+  .api-summary {
+    @apply text-layer-content/75 text-base leading-7;
+  }
+
+  .api-subsection {
+    @apply space-y-2;
+  }
+
+  .api-subsection + .api-subsection {
+    @apply border-t-layer-content/10 border-t pt-3;
+  }
+
+  .api-subsection-title {
+    @apply text-layer-content/55 text-base font-semibold tracking-[0.08em] uppercase;
+  }
+
+  .api-block-list {
+    @apply space-y-3;
+  }
+
+  .api-block {
+    @apply space-y-2;
+  }
+
+  .api-block + .api-block {
+    @apply border-t-layer-content/10 border-t pt-3;
+  }
+
+  .api-block-head {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+  }
+
+  .api-inline-list {
+    @apply space-y-2;
+  }
+
+  .api-inline-item {
+    @apply border-b-layer-content/10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2 last:border-b-0 last:pb-0;
+  }
+
+  .api-name {
+    @apply text-layer-content text-base font-semibold;
+  }
+
+  .api-inline-copy {
+    @apply text-layer-content/70 min-w-48 flex-1 text-base leading-7 break-words;
+  }
+
+  .api-reference-link {
+    @apply text-inherit no-underline hover:underline;
+  }
+
+  .api-status-link {
+    @apply text-primary font-semibold no-underline hover:underline;
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.16em;
+  }
+
+  .api-chip {
+    @apply inline p-0 text-base leading-7 font-medium whitespace-nowrap;
+  }
+
+  .api-chip.api-type {
+    @apply text-info/80;
+  }
+
+  .api-chip.api-required {
+    @apply text-error font-semibold;
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.16em;
+  }
+
+  .api-chip.api-optional {
+    @apply text-layer-content/50;
+  }
+
+  .api-chip.api-status {
+    @apply text-primary font-semibold;
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.16em;
+  }
+
+  .api-chip.api-meta-note {
+    @apply text-layer-content/55 italic;
+  }
+
+  .api-section-meta {
+    @apply text-layer-content/55 text-base font-semibold tracking-[0.08em] uppercase;
+  }
+
+  .api-block pre,
+  .api-block pre * {
+    @apply text-base wrap-break-word;
+  }
+
+  .api-block pre {
+    @apply bg-layer-content/5! text-layer-content mx-0! min-w-0! rounded-md p-4 text-wrap! backdrop-blur-sm;
+  }
+
+  .api-block pre > code {
+    @apply flex flex-col break-all;
+  }
+
+  .api-code {
+    @apply my-0;
+  }
+
+  .api-note-list {
+    @apply space-y-1;
+  }
+
+  .api-note-item {
+    @apply text-layer-content/75 text-base leading-7;
+  }
+
+  .middleware-grid {
+    @apply my-8 grid gap-4;
+  }
+
+  .middleware-card {
+    @apply bg-layer/60 border-layer-content/20 overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300;
+  }
+
+  .middleware-card > h3 {
+    @apply border-b-layer-content/10 text-layer-content px-5 py-4 text-sm font-semibold tracking-[0.16em] uppercase;
+  }
+
+  .middleware-card-body {
+    @apply p-5;
+  }
+}

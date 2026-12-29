@@ -1,0 +1,202 @@
+---
+import { DateTime } from "luxon";
+import Toc from "@widgets/toc";
+import LockedArticle, {
+  type LockedArticleProps,
+} from "@widgets/locked-article";
+import DocTree from "@widgets/doc-tree";
+import type { DocTreeItem } from "@helpers/doc-tree";
+
+type AuthorEntry = {
+  name: string;
+  link?: string;
+};
+
+interface Props {
+  title: string;
+  date?: Date;
+  tags?: string[];
+  categories?: string[];
+  versions?: string[];
+  keywords?: string[];
+  author?:
+    | string
+    | {
+        name?: unknown;
+        link?: unknown;
+      }
+    | Array<
+        | string
+        | {
+            name?: unknown;
+            link?: unknown;
+          }
+      >;
+  authorLink?: string | string[];
+  license?: string;
+  licenseLink?: string;
+  lock?: LockedArticleProps;
+  docTree?: DocTreeItem[];
+  comments?: boolean;
+  frontmatter?: Record<string, unknown>;
+}
+
+const DEFAULT_AUTHOR: AuthorEntry = {
+  name: "Reverier-Xu",
+  link: "https://github.com/Reverier-Xu",
+};
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+
+const toAuthorLinks = (value: unknown): string[] => {
+  if (Array.isArray(value)) {
+    return value.filter(isNonEmptyString).map((link) => link.trim());
+  }
+
+  return isNonEmptyString(value) ? [value.trim()] : [];
+};
+
+const toAuthorEntry = (
+  value: unknown,
+  fallbackLink?: string,
+): AuthorEntry | undefined => {
+  if (isNonEmptyString(value)) {
+    return fallbackLink
+      ? { name: value.trim(), link: fallbackLink }
+      : { name: value.trim() };
+  }
+
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+
+  const author = value as { name?: unknown; link?: unknown };
+
+  if (!isNonEmptyString(author.name)) {
+    return undefined;
+  }
+
+  const link = isNonEmptyString(author.link)
+    ? author.link.trim()
+    : fallbackLink;
+
+  return link
+    ? { name: author.name.trim(), link }
+    : { name: author.name.trim() };
+};
+
+const normalizeAuthors = (authorsValue: unknown, linksValue: unknown) => {
+  const links = toAuthorLinks(linksValue);
+  const authors = (Array.isArray(authorsValue) ? authorsValue : [authorsValue])
+    .map((author, index) => toAuthorEntry(author, links[index]))
+    .filter((entry) => entry !== undefined);
+
+  return authors.length > 0 ? authors : [DEFAULT_AUTHOR];
+};
+
+const {
+  title,
+  date,
+  tags = [],
+  categories = [],
+  versions = [],
+  author,
+  authorLink,
+  license = "CC-BY-NC-SA 4.0",
+  licenseLink = "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  lock,
+  docTree,
+  frontmatter = {},
+} = Astro.props;
+
+const authors = normalizeAuthors(
+  author ?? frontmatter.author ?? frontmatter.authors,
+  authorLink ?? frontmatter.authorLink ?? frontmatter.authorLinks,
+);
+
+const formatDate = (value: Date) => {
+  const dt = DateTime.fromJSDate(value);
+  const datePart = dt.toFormat("yyyy-MM-dd");
+  const hasTime =
+    dt.hour !== 0 || dt.minute !== 0 || dt.second !== 0 || dt.millisecond !== 0;
+  return hasTime ? `${datePart} ${dt.toFormat("HH:mm:ss")}` : datePart;
+};
+---
+
+<main class="relative flex flex-col items-center py-10">
+  <header class="border-b-layer-content/30 w-full max-w-5xl space-y-2 border-b px-3 pb-2 lg:px-6 print:px-12">
+    <h1 class="text-3xl font-bold">{title}</h1>
+    <p class="flex flex-wrap items-center gap-3">
+      <span class="flex flex-wrap items-center gap-1">
+        {authors.map((entry, index) => (
+          <span>
+            {index > 0 ? ", " : ""}
+            {entry.link ? (
+              <a
+                href={entry.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-primary"
+              >
+                {entry.name}
+              </a>
+            ) : (
+              entry.name
+            )}
+          </span>
+        ))}
+      </span>
+      {date && (
+        <span class="text-layer-content/70 text-base">
+          at {formatDate(date)}
+        </span>
+      )}
+      <span class="flex-1"></span>
+      {tags
+        .filter((c: string) => !categories.includes(c))
+        .map((t: string) => (
+          <span class="text-primary">{t}</span>
+        ))}
+      {categories.map((c: string) => (
+        <span class="text-warning">{c}</span>
+      ))}
+      {versions.length > 0 &&
+        versions.map((v) => <span class="text-primary text-base">{v}</span>)}
+
+      <span class="text-layer-content/70 text-base">
+        <a
+          href={licenseLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-success"
+        >
+          {license}
+        </a>
+      </span>
+    </p>
+  </header>
+  <div class="border-b-layer-content/30 text-layer-content/70 hidden w-full max-w-5xl flex-row space-x-2 border-b px-12 py-2 text-sm print:flex print:flex-wrap">
+    <span>
+      <a class="text-primary" href={Astro.url.href}>
+        {Astro.url.href}
+      </a>
+    </span>
+    <div class="flex-1"></div>
+    <span>Accessed at {DateTime.now().toFormat("yyyy-MM-dd HH:mm:ss")}</span>
+  </div>
+  <article class="article my-6" data-locked={Boolean(lock)} data-pagefind-body>
+    {lock ? <LockedArticle client:load {...lock} /> : <slot />}
+  </article>
+  <slot name="comments" />
+  <div class="h-32"></div>
+  {docTree && docTree.length > 0 && (
+    <DocTree client:only items={docTree} class="print:hidden" />
+  )}
+  <Toc
+    client:load
+    targetSelector=".article"
+    class="print:hidden"
+    showComments={Astro.slots.has("comments")}
+  />
+</main>

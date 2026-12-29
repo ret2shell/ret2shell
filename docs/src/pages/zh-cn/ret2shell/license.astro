@@ -1,0 +1,24 @@
+---
+import Layout from "@blocks/layout.astro";
+import Article from "@widgets/article.astro";
+
+import { Content, frontmatter } from "./_assets/license.md";
+---
+
+<Layout
+  lang="zh"
+  title={frontmatter.title + " - 回归终端"}
+  description=""
+  favicon="ret2shell"
+  data-pagefind-ignore
+>
+  <Article
+    frontmatter={frontmatter}
+    title={frontmatter.title}
+    license={frontmatter.license}
+    licenseLink={frontmatter.licenseLink}
+    comments={false}
+  >
+    <Content />
+  </Article>
+</Layout>

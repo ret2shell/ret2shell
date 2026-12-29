@@ -1,0 +1,33 @@
+---
+import ApiEndpointList from "./endpoint-list.astro";
+import type { ApiEndpointGroupSpec } from "./types";
+
+interface Props {
+  groups: ApiEndpointGroupSpec[];
+}
+
+const { groups } = Astro.props as Props;
+const isZh = Astro.url.pathname.includes("/zh-cn/");
+---
+
+{
+  groups.map((group) => (
+    <section class="api-group-block not-prose">
+      <div class="api-group-header">
+        <span class="api-group-dot" aria-hidden="true" />
+        <h2 class="api-group-title">{group.title}</h2>
+        <span class="api-group-count">
+          {isZh
+            ? `收录 ${group.items.length} 个接口`
+            : `${group.items.length} endpoints`}
+        </span>
+      </div>
+      {group.description && (
+        <p class="api-group-description">{group.description}</p>
+      )}
+      <div class="api-group-list">
+        <ApiEndpointList items={group.items} />
+      </div>
+    </section>
+  ))
+}

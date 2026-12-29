@@ -1,0 +1,11 @@
+---
+import { pickPreferredLocale } from "@helpers/i18n";
+const locale = pickPreferredLocale([Astro.currentLocale]);
+---
+
+<a class="btn pl-2" href={`/${locale}/ret2shell/`}>
+  <img src="/ret2shell.svg" alt="" class="h-8 w-8 shrink-0 rounded-lg" />
+  <div class="truncate px-4 font-bold text-nowrap">
+    {locale === "en-us" ? "Ret2Shell" : "回归终端"}
+  </div>
+</a>

@@ -1,0 +1,19 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "public/pagefind"],
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@ret2shell/*": ["./src/*"],
+      "@blocks/*": ["./src/theme/blocks/*"],
+      "@helpers/*": ["./src/theme/helpers/*"],
+      "@storage/*": ["./src/theme/storage/*"],
+      "@widgets/api-reference/*": ["./src/widgets/api-reference/*"],
+      "@widgets/article.astro": ["./src/theme/widgets/article-body.astro"],
+      "@widgets/*": ["./src/theme/widgets/*"]
+    }
+  }
+}

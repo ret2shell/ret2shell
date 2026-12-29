@@ -1,0 +1,14 @@
+packages:
+  - "."
+allowBuilds:
+  sharp: true
+# Use the same KaTeX release to render formulas and style them in layout.astro.
+catalog:
+  katex: ^0.19.2
+overrides:
+  "rehype-katex>katex": "catalog:"
+  "micromark-extension-math>katex": "catalog:"
+  # Remove once Typography and SVGO update their selector dependencies.
+  "@tailwindcss/typography>postcss-selector-parser": "^6.1.6"
+  "svgo>css-select": "^7.0.0"
+  "svgo>css-what": "^8.1.0"

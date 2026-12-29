@@ -1,0 +1,152 @@
+---
+import "@/styles/global.css";
+import SiteHead from "@/blocks/site-head.astro";
+import "katex/dist/katex.min.css";
+import TitleBar from "./titlebar.astro";
+import ImageViewer from "./image-viewer.tsx";
+import { ClientRouter } from "astro:transitions";
+import { localeList, type Locale } from "@helpers/i18n";
+interface Props {
+  title: string;
+  description: string;
+  favicon?: string;
+  keywords?: string[];
+  lang?: string;
+}
+const { title, description, favicon, keywords } = Astro.props;
+
+const codeSymbols =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}[]()<>/*=+-;:&|%$#@";
+const particleCount = 32;
+const particles = [] as {
+  textContent: string;
+  style: {
+    left: string;
+    animationDelay: string;
+    animationDuration: string;
+  };
+}[];
+
+for (let i = 0; i < particleCount; i++) {
+  const particle = {
+    textContent: codeSymbols[Math.floor(Math.random() * codeSymbols.length)],
+    style: {
+      left: Math.random() * 100 + "%",
+      animationDelay: Math.random() * 15 + "s",
+      animationDuration: 10 + Math.random() * 10 + "s",
+    },
+  };
+  particles.push(particle);
+}
+
+const pathArr = Astro.url.pathname.split("/").filter(Boolean);
+let locale = pathArr[0] as Locale;
+if (localeList.includes(locale) === false) {
+  locale = "zh-cn";
+}
+let scope = pathArr[1] || "global";
+---
+
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href={`/${favicon}.svg`} />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="scope" content={scope} data-pagefind-filter="scope[content]" />
+    <SiteHead />
+    <meta
+      name="description"
+      content={description}
+      data-pagefind-filter="description[content]"
+    />
+    {
+      keywords && keywords.length > 0 && (
+        <meta
+          name="keywords"
+          content={keywords.join(", ")}
+          data-pagefind-filter="keywords[content]"
+        />
+      )
+    }
+    <title data-pagefind-meta="title">{title}</title>
+    <slot name="head" />
+    <ClientRouter />
+    <script is:inline>
+      function getTheme() {
+        const themeData = localStorage.getItem("theme");
+        if (themeData) {
+          try {
+            const themeObj = JSON.parse(themeData);
+            return [
+              `${themeObj.theme}-${themeObj.colorScheme}`,
+              themeObj.colorScheme,
+            ];
+          } catch {
+            return ["rx-dark", "dark"];
+          }
+        } else {
+          return ["rx-dark", "dark"];
+        }
+      }
+      const [theme, style] = getTheme();
+      document.documentElement.setAttribute("data-theme", theme);
+      document.documentElement.setAttribute("data-style", style);
+      document.addEventListener("astro:before-swap", (event) => {
+        const [theme, style] = getTheme();
+        event.newDocument.documentElement.setAttribute("data-theme", theme);
+        event.newDocument.documentElement.setAttribute("data-style", style);
+      });
+    </script>
+    <script is:inline>
+      const siteNavCircle = () => document.getElementById("site-nav-circle");
+      const siteNavIndicator = () =>
+        document.getElementById("site-nav-indicator");
+
+      const startLoading = () => {
+        siteNavCircle()?.classList.add("opacity-100");
+        siteNavIndicator()?.classList.add("opacity-100");
+      };
+      const stopLoading = () => {
+        siteNavCircle()?.classList.remove("opacity-100");
+        siteNavIndicator()?.classList.remove("opacity-100");
+      };
+
+      document.addEventListener("astro:before-preparation", startLoading, {
+        passive: true,
+      });
+      document.addEventListener("astro:before-swap", stopLoading, {
+        passive: true,
+      });
+    </script>
+  </head>
+
+  <body class="flex flex-col">
+    <div id="top"></div>
+    <img
+      src="/fires-blurry.webp"
+      alt="background"
+      class="pointer-events-none fixed top-0 left-0 -z-10 h-screen w-screen object-cover opacity-10 print:hidden"
+      transition:persist
+    />
+    <div
+      class="pointer-events-none fixed top-0 left-0 h-screen w-screen print:hidden"
+    >
+      <div class="code-grid-bg" id="code-grid-bg"></div>
+      <div class="code-particles-bg" id="code-particles-bg">
+        {
+          particles.map((particle) => (
+            <div
+              class="particle"
+              style={`left: ${particle.style.left}; top: -24px; animation-delay: ${particle.style.animationDelay}; animation-duration: ${particle.style.animationDuration};`}
+            >
+              {particle.textContent}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <TitleBar />
+    <ImageViewer client:only />
+    <slot />
+  </body>
+</html>

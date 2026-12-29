@@ -1,0 +1,3 @@
+.card {
+  @apply bg-layer/60 border-layer-content/20 rounded-3xl border backdrop-blur-md transition-all duration-300;
+}
