@@ -1,0 +1,6 @@
+.btn {
+  @apply hover:bg-layer-content/15 flex h-10 cursor-pointer items-center justify-center rounded-full transition-all duration-300 active:scale-95;
+  &.btn-square {
+    @apply w-10;
+  }
+}

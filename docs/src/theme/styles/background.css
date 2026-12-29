@@ -1,0 +1,74 @@
+.code-grid-bg {
+  @apply fixed top-0 left-0 h-screen w-screen opacity-5;
+  background-image:
+    linear-gradient(#808080 1px, transparent 1px),
+    linear-gradient(90deg, #808080 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes gridMove {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(32px, 32px);
+  }
+}
+
+.code-particles-bg {
+  @apply fixed top-0 left-0 h-screen w-screen overflow-hidden;
+
+  & .particle {
+    @apply text-primary fixed text-xl font-bold opacity-5;
+    animation: float 15s infinite ease-in-out;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(100vh) rotate(0deg);
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 0.05;
+  }
+  50% {
+    transform: translateY(-100px) rotate(180deg);
+    opacity: 0.1;
+  }
+}
+
+:root {
+  --warning-unit: 10;
+  --warning-period: calc(var(--warning-unit) * 2);
+  --warning-tile: calc(sqrt(pow(var(--warning-period), 2) * 2) * 1px);
+}
+
+@keyframes warning-slide {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: var(--warning-tile);
+  }
+}
+
+.warning-bar {
+  @apply bg-transparent;
+
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent calc(var(--warning-unit) * 1px),
+    color-mix(in oklab, var(--private-color-warning) 60%, transparent)
+      calc(var(--warning-unit) * 1px),
+    color-mix(in oklab, var(--private-color-warning) 60%, transparent)
+      calc(var(--warning-period) * 1px)
+  );
+  background-size: var(--warning-tile) var(--warning-tile);
+
+  animation: warning-slide 1s linear infinite;
+  will-change: background-position;
+}

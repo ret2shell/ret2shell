@@ -1,0 +1,238 @@
+---
+import AdaptiveImage from "../adaptive-image";
+
+const imageModules = import.meta.glob("../../shared/ret2shell/*.webp", {
+  eager: true,
+  import: "default",
+});
+
+const images: Record<string, string> = {};
+for (const [path, mod] of Object.entries(imageModules)) {
+  const name = path
+    .split("/")
+    .pop()!
+    .replace(/\.webp$/, "");
+  images[name] = (mod as { src: string }).src;
+}
+---
+
+<section class="flex h-[75vh] flex-col items-center justify-center px-3 pb-16 lg:px-6">
+  <div class="flex flex-col items-center md:flex-row">
+    <img
+      src="/ret2shell.svg"
+      alt="Ret 2 Shell"
+      class="aspect-square w-[25vw] max-w-24 rounded-2xl"
+    />
+    <div class="h-8 w-8"></div>
+    <div class="flex max-w-120 flex-col">
+      <h2 class="text-center text-2xl font-bold md:text-start">Ret 2 Shell</h2>
+      <h2 class="mt-4 text-center opacity-80 md:text-start">
+        A feature-rich CTF platform
+        <span class="text-primary animate-ping">_</span>
+      </h2>
+    </div>
+  </div>
+  <div class="h-8 w-8"></div>
+  <div class="grid grid-cols-2 gap-2 md:grid-cols-3">
+    <a href={`/en-us/ret2shell/manual`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--person-20-regular] h-5 w-5"></span>
+      <span>User Manual</span>
+    </a>
+    <a href={`/en-us/ret2shell/decoded`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--engine-20-regular] h-5 w-5"></span>
+      <span>Decoded</span>
+    </a>
+    <a href={`/en-us/ret2shell/devops`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--settings-20-regular] h-5 w-5"></span>
+      <span>DevOps</span>
+    </a>
+    <a href={`/en-us/ret2shell/documentation`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--code-20-regular] h-5 w-5"></span>
+      <span>Documentation</span>
+    </a>
+    <a href={`/en-us/ret2shell/references`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--flash-play-20-regular] h-5 w-5"></span>
+      <span>References</span>
+    </a>
+    <a
+      href={`https://github.com/ret2shell`}
+      class="btn space-x-2 px-4"
+      target="_blank"
+      rel="noopener"
+    >
+      <div class="flex h-5 w-5 items-center justify-center">
+        <span class="icon-[simple-icons--github] h-4 w-4"></span>
+      </div>
+      <span>Repository</span>
+    </a>
+  </div>
+</section>
+<h2 class="h-16 animate-pulse text-center opacity-80">
+  Scroll down for previews
+</h2>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="home" client:only />
+  <h2 class="mt-8 text-xl font-bold">Build Worlds from Return Addresses</h2>
+  <p class="w-full opacity-80">
+    <strong>Ret 2 Shell</strong> was originally created at the{" "}
+    <a
+      href="https://www.xdsec.org/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      Xidian University Information Security Association
+    </a>{" "}
+    by{" "}
+    <a
+      href="https://github.com/Reverier-Xu"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      Reverier-Xu
+    </a>
+    , mainly to host the{" "}
+    <a
+      href="https://ctf.xidian.edu.cn/games"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      MoeCTF
+    </a>{" "}
+    competitions over the years. Later, as the need grew for a platform that
+    could keep competitions archived and continuously playable, it gradually
+    evolved into the Ret 2 Shell of today.
+  </p>
+  <p class="w-full text-start opacity-80">
+    Tempered by many competitions, Ret 2 Shell kept improving into a
+    feature-rich and user-friendly CTF platform, and gradually expanded to more
+    universities, including{" "}
+    <a
+      href="https://ctf.cumt.edu.cn"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      China University of Mining and Technology
+    </a>
+    ,{" "}
+    <a
+      href="https://hgame.vidar.club/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      Hangzhou Dianzi University
+    </a>
+    ,{" "}
+    <a
+      href="https://nwnu.ret.sh.cn/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      Northwest Normal University
+    </a>
+    , and more. It has also successfully hosted major events such as{" "}
+    <a
+      href="https://www.nepctf.com/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      NepCTF 2025
+    </a>{" "}
+    and R3CTF 2025.
+  </p>
+  <p class="w-full text-start opacity-80">
+    Ret 2 Shell is committed to stronger capabilities and a better user
+    experience. We want to give challenge authors enough flexibility while also
+    giving contestants a kind of geek experience that feels almost artistic. Ret
+    2 Shell is still under active development, but at least for now, you can
+    trust it.
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="training" client:only />
+  <h2 class="mt-8 text-xl font-bold">Solve, Practice, Content First</h2>
+  <p class="w-full opacity-80">
+    The challenge view of Ret 2 Shell is carefully designed to present long-form
+    rich content, while integrating a script-engine judge, built-in chat
+    feedback, dynamic container management, write-ups, and nearly every other
+    feature you would expect. It gives challenge authors exceptional flexibility
+    and contestants a deeply immersive experience.
+  </p>
+  <p class="w-full opacity-80">
+    To better match the product theme, we actually built a terminal emulator
+    that runs entirely in the browser. You can complete many actions with a
+    mouse on the page, or call tools directly from the command line as if you
+    were using a real terminal.
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="games" client:only />
+  <h2 class="mt-8 text-xl font-bold">
+    Traceable, Reproducible, Fully Archived
+  </h2>
+  <p class="w-full opacity-80">
+    Ret 2 Shell can host multiple competitions at the same time, from intense
+    48-hour events to freshman training contests that last for months. All
+    competition data can be archived and exported, and the environment can be
+    reproduced at any point in the future for post-event practice and review.
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="statistics" client:only />
+  <h2 class="mt-8 text-xl font-bold">High Capacity, Continuous Service</h2>
+  <p class="w-full opacity-80">
+    Every Ret 2 Shell update follows a non-destructive principle. While keeping
+    the software current, all training and competition data from previous years
+    remains accessible. We aim to provide a long-term and stable CTF platform so
+    you can focus on the content itself instead of worrying about platform
+    availability.
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="logs" client:only />
+  <h2 class="mt-8 text-xl font-bold">
+    Behavior Logging, Traceability, and Full-Strength Anti-Cheating
+  </h2>
+  <p class="w-full opacity-80">
+    We introduced a script-engine judging mechanism for challenges and embedded
+    optional anti-cheating measures at multiple points in the solving lifecycle,
+    including flag steganography, contestant behavior tracking, and anomaly
+    detection, so competition fairness is backed by data. The logging system is
+    built on the{" "}
+    <a
+      href="https://tokio.rs/tokio/topics/tracing"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      tokio tracing
+    </a>{" "}
+    ecosystem and supports recording contestant operations across layers and
+    modules for post-event auditing and analysis.
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <span class="icon-[vscode-icons--file-type-rust] h-64 w-64"></span>
+  <h2 class="mt-8 text-xl font-bold">Powered by Rust</h2>
+  <p class="w-full opacity-80">
+    The frontend of Ret 2 Shell is built on the SolidJS ecosystem, while the
+    backend is powered entirely by Rust, bringing excellent reliability,
+    performance, and security at the same time. Over the past five years, Ret 2
+    Shell has also been tested by several logic-security issues, but none of
+    them led to server-threatening vulnerabilities such as RCE.
+  </p>
+  <p class="w-full opacity-80">
+    Any platform-related security issue can be reported to{" "}
+    <a href="mailto:support@ret.sh.cn" class="underline">
+      support@ret.sh.cn
+    </a>
+    , and we will respond and handle it as quickly as possible.
+  </p>
+</section>
+<div class="h-32"></div>

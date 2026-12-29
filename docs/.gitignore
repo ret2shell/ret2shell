@@ -1,0 +1,6 @@
+.astro/
+node_modules/
+dist/
+pagefind/
+*.log
+.env

@@ -1,0 +1,503 @@
+---
+import { Code } from "astro:components";
+import type {
+  ApiBlockSpec,
+  ApiEndpointSpec,
+  ApiErrorSpec,
+  ApiFieldSpec,
+} from "./types";
+
+interface Props {
+  item: ApiEndpointSpec;
+}
+
+const { item } = Astro.props as Props;
+
+const isZh = Astro.url.pathname.includes("/zh-cn/");
+
+const labels = isZh
+  ? {
+      authentication: "认证行为",
+      data: "数据准备",
+      query: "查询参数",
+      body: "请求体",
+      response: "响应",
+      errors: "错误",
+      notes: "补充说明",
+      example: "示例",
+      required: "必需",
+      optional: "可选",
+    }
+  : {
+      authentication: "Authentication",
+      data: "Data Preparation",
+      query: "Query",
+      body: "Body",
+      response: item.responses.length > 1 ? "Responses" : "Response",
+      errors: "Errors",
+      notes: "Notes",
+      example: "Example",
+      required: "required",
+      optional: "optional",
+    };
+
+const methodTone = (method: string) => {
+  switch (method.toUpperCase()) {
+    case "GET":
+      return "api-get";
+    case "POST":
+      return "api-post";
+    case "PATCH":
+      return "api-patch";
+    case "DELETE":
+      return "api-delete";
+    case "OPTIONS":
+      return "api-options";
+    default:
+      return "api-any";
+  }
+};
+
+const toAnchor = (method: string, uri: string) =>
+  `${method.toLowerCase()}-${uri}`
+    .replace(/\$\{API_BASE\}/g, "api-base")
+    .replace(/[^a-zA-Z0-9\u4e00-\u9fa5]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+
+const anchorId = item.id ?? toAnchor(item.method, item.uri);
+const referencesBase = isZh
+  ? "/zh-cn/ret2shell/references"
+  : "/en-us/ret2shell/references";
+
+const toMiddlewareId = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+const middlewareHref = (name: string) =>
+  `${referencesBase}#${toMiddlewareId(name)}`;
+const httpCatHref = (status: number) => `https://http.cat/status/${status}`;
+
+const HTTP_STATUS_NAMES: Record<number, string> = {
+  101: "Switching Protocols",
+  200: "OK",
+  201: "Created",
+  202: "Accepted",
+  208: "Already Reported",
+  308: "Permanent Redirect",
+  400: "Bad Request",
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  409: "Conflict",
+  410: "Gone",
+  412: "Precondition Failed",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+};
+
+const getStatusName = (status: number) =>
+  HTTP_STATUS_NAMES[status] ?? (isZh ? "Unknown Status" : "Unknown Status");
+
+const toStatusArray = (status?: number | number[]) => {
+  if (status === undefined) return [];
+  return Array.isArray(status) ? status : [status];
+};
+
+const expandErrors = (errors?: ApiErrorSpec[]) => {
+  if (!errors) return [];
+
+  return errors.flatMap((error) => {
+    const statuses = toStatusArray(error.status);
+    if (statuses.length <= 1) return error;
+
+    if (statuses.join(",") === "401,403") {
+      return [
+        {
+          status: 401,
+          title: isZh ? "未登录" : "Not Signed In",
+          description: isZh
+            ? "需要先登录，或当前登录态已经失效。"
+            : "Sign in first, or refresh a missing or invalid session token.",
+          body: error.body,
+        },
+        {
+          ...error,
+          status: 403,
+        },
+      ];
+    }
+
+    if (statuses.join(",") === "410,403") {
+      return [
+        {
+          status: 410,
+          title: isZh ? "已过期" : "Expired",
+          description: isZh
+            ? "相关验证码或一次性校验数据已经过期。"
+            : "The related captcha or one-time validation data has expired.",
+          body: error.body,
+        },
+        {
+          status: 403,
+          title: isZh ? "校验失败" : "Validation Failed",
+          description: isZh
+            ? "请求已送达，但提交的数据没有通过校验。"
+            : "The request was received, but the submitted validation data did not pass verification.",
+          body: error.body,
+        },
+      ];
+    }
+
+    if (statuses.join(",") === "404,412") {
+      return [
+        {
+          ...error,
+          status: 404,
+        },
+        {
+          status: 412,
+          title: isZh ? "前置条件失败" : "Precondition Failed",
+          description: isZh
+            ? "路径参数无效，或接口依赖的前置实体没有成功装载。"
+            : "The path parameter is invalid, or a prerequisite entity could not be loaded for this request.",
+          body: error.body,
+        },
+      ];
+    }
+
+    return statuses.map((status) => ({ ...error, status }));
+  });
+};
+
+const expandedErrors = expandErrors(item.errors);
+
+const commentLine = (value: string) =>
+  value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\/\/\s*/, "")
+    .replace(/\n+/g, " ");
+
+const tryParseExample = (raw?: string) => {
+  if (!raw?.trim()) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+};
+
+const stringifyValue = (value: unknown) => {
+  if (value === null) return "null";
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "number" || typeof value === "boolean") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value) || (value && typeof value === "object")) {
+    return JSON.stringify(value);
+  }
+  return undefined;
+};
+
+const inferScalar = (type: string) => {
+  const normalized = type.toLowerCase();
+  if (normalized.includes("null")) return "null";
+  if (normalized.includes("bool")) return "false";
+  if (
+    normalized.includes("i64") ||
+    normalized.includes("u64") ||
+    normalized.includes("u32") ||
+    normalized.includes("u16") ||
+    normalized.includes("usize") ||
+    normalized.includes("number") ||
+    normalized.includes("timestamp")
+  ) {
+    return "0";
+  }
+  if (normalized.includes("[]") || normalized.includes("array")) return "[]";
+  if (normalized.includes("object") || normalized.includes("model"))
+    return "{}";
+  return '"..."';
+};
+
+const inferValue = (field: ApiFieldSpec, exampleValue?: unknown) => {
+  const exampleLiteral = stringifyValue(exampleValue);
+  if (exampleLiteral !== undefined) return exampleLiteral;
+
+  const candidate = field.example ?? field.defaultValue;
+  if (candidate) {
+    const trimmed = candidate.trim();
+    if (
+      trimmed.startsWith("{") ||
+      trimmed.startsWith("[") ||
+      trimmed.startsWith('"') ||
+      trimmed === "true" ||
+      trimmed === "false" ||
+      trimmed === "null" ||
+      /^-?\d+(\.\d+)?$/.test(trimmed)
+    ) {
+      return trimmed;
+    }
+    return JSON.stringify(trimmed);
+  }
+  return inferScalar(field.type);
+};
+
+const formatParsedExample = (value: unknown) => {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
+    return JSON.stringify(value);
+  }
+  return JSON.stringify(value, null, 2);
+};
+
+const buildJsonc = (block: ApiBlockSpec) => {
+  const parsedExample = tryParseExample(block.example);
+
+  const fields = block.fields ?? [];
+  if (fields.length === 0) {
+    if (parsedExample !== undefined) {
+      return formatParsedExample(parsedExample);
+    }
+    return "{}";
+  }
+
+  const numericKeys = fields.every((field) => /^\d+$/.test(field.name));
+  if (numericKeys) {
+    const lines = ["["];
+    fields.forEach((field, index) => {
+      const exampleValue = Array.isArray(parsedExample)
+        ? parsedExample[index]
+        : undefined;
+      lines.push(
+        `  ${inferValue(field, exampleValue)}, // ${commentLine(field.description)}`,
+      );
+    });
+    lines.push("]");
+    return lines.join("\n");
+  }
+
+  const lines = ["{"];
+  fields.forEach((field) => {
+    const exampleValue =
+      parsedExample &&
+      typeof parsedExample === "object" &&
+      !Array.isArray(parsedExample)
+        ? (parsedExample as Record<string, unknown>)[field.name]
+        : undefined;
+    lines.push(
+      `  ${JSON.stringify(field.name)}: ${inferValue(field, exampleValue)}, // ${commentLine(field.description)}`,
+    );
+  });
+  lines.push("}");
+  return lines.join("\n");
+};
+---
+
+<article class="api-entry not-prose">
+  <details class="api-entry-details">
+    <summary class="api-entry-summary">
+      <h3 id={anchorId} class="api-entry-main">
+        <span class={`api-method-badge ${methodTone(item.method)}`}
+          >{item.method}</span
+        >
+        <code class="api-entry-uri">{item.uri}</code>
+      </h3>
+      <span class="api-entry-chevron" aria-hidden="true"></span>
+    </summary>
+
+    <div class="api-entry-body">
+      {item.summary && <p class="api-summary">{item.summary}</p>}
+
+      {
+        item.auth && item.auth.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.authentication}</h4>
+            <div class="api-inline-list">
+              {item.auth.map((entry) => (
+                <div class="api-inline-item">
+                  <a
+                    class="api-reference-link api-chip api-status"
+                    href={middlewareHref(entry.name)}
+                  >
+                    {entry.name}
+                  </a>
+                  <span class="api-inline-copy">{entry.description}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        item.data && item.data.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.data}</h4>
+            <div class="api-inline-list">
+              {item.data.map((entry) => (
+                <div class="api-inline-item">
+                  <a
+                    class="api-reference-link api-chip api-status"
+                    href={middlewareHref(entry.name)}
+                  >
+                    {entry.name}
+                  </a>
+                  <span class="api-inline-copy">{entry.description}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        item.query && item.query.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.query}</h4>
+            <div class="api-inline-list">
+              {item.query.map((field) => (
+                <div class="api-inline-item">
+                  <code class="api-name">{field.name}</code>
+                  <span class="api-chip api-type">{field.type}</span>
+                  {field.required !== undefined && (
+                    <span
+                      class={`api-chip ${field.required ? "api-required" : "api-optional"}`}
+                    >
+                      {field.required ? labels.required : labels.optional}
+                    </span>
+                  )}
+                  <span class="api-inline-copy">{field.description}</span>
+                  {field.defaultValue && (
+                    <span class="api-chip api-meta-note">
+                      default: {field.defaultValue}
+                    </span>
+                  )}
+                  {field.example && (
+                    <span class="api-chip api-meta-note">
+                      example: {field.example}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        item.body && item.body.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.body}</h4>
+            <div class="api-block-list">
+              {item.body.map((block) => (
+                <div class="api-block">
+                  {block.label && (
+                    <div class="api-block-head">
+                      <span class="api-chip api-meta-note">{block.label}</span>
+                    </div>
+                  )}
+                  {toStatusArray(block.status).length > 0 && (
+                    <div class="api-block-head">
+                      {toStatusArray(block.status).map((status) => (
+                        <a
+                          class="api-status-link"
+                          href={httpCatHref(status)}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {status} {getStatusName(status)}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  <Code code={buildJsonc(block)} lang="jsonc" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <section class="api-subsection">
+        <h4 class="api-subsection-title">{labels.response}</h4>
+        <div class="api-block-list">
+          {
+            item.responses.map((block) => (
+              <div class="api-block">
+                {block.label && (
+                  <div class="api-block-head">
+                    <span class="api-chip api-meta-note">{block.label}</span>
+                  </div>
+                )}
+                {toStatusArray(block.status).length > 0 && (
+                  <div class="api-block-head">
+                    {toStatusArray(block.status).map((status) => (
+                      <a
+                        class="api-status-link"
+                        href={httpCatHref(status)}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        {status} {getStatusName(status)}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                <Code code={buildJsonc(block)} lang="jsonc" />
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      {
+        item.errors && item.errors.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.errors}</h4>
+            <div class="api-block-list">
+              {expandedErrors.map((error) => (
+                <div class="api-block">
+                  <div class="api-block-head">
+                    <a
+                      class="api-status-link"
+                      href={httpCatHref(error.status as number)}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {error.status as number}{" "}
+                      {getStatusName(error.status as number)}
+                    </a>
+                    <span class="api-name">{error.title}</span>
+                    <span class="api-inline-copy">{error.description}</span>
+                  </div>
+                  {error.body && <Code code={error.body} lang="jsonc" />}
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        item.notes && item.notes.length > 0 && (
+          <section class="api-subsection">
+            <h4 class="api-subsection-title">{labels.notes}</h4>
+            <div class="api-note-list">
+              {item.notes.map((note) => (
+                <div class="api-note-item">{note}</div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+    </div>
+  </details>
+</article>

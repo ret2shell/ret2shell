@@ -1,0 +1,215 @@
+---
+import AdaptiveImage from "../adaptive-image";
+
+const imageModules = import.meta.glob("../../shared/ret2shell/*.webp", {
+  eager: true,
+  import: "default",
+});
+
+const images: Record<string, string> = {};
+for (const [path, mod] of Object.entries(imageModules)) {
+  const name = path
+    .split("/")
+    .pop()!
+    .replace(/\.webp$/, "");
+  images[name] = (mod as { src: string }).src;
+}
+---
+
+<section class="flex h-[75vh] flex-col items-center justify-center px-3 pb-16 lg:px-6">
+  <div class="flex flex-col items-center md:flex-row">
+    <img
+      src="/ret2shell.svg"
+      class="aspect-square w-[25vw] max-w-24 rounded-2xl"
+    />
+    <div class="h-8 w-8"></div>
+    <div class="flex max-w-120 flex-col">
+      <h2 class="text-center text-2xl font-bold md:text-start">回归终端</h2>
+      <h2 class="mt-4 text-center opacity-80 md:text-start">
+        特性丰富的夺旗赛平台
+        <span class="text-primary animate-ping">_</span>
+      </h2>
+    </div>
+  </div>
+  <div class="h-8 w-8"></div>
+  <div class="grid grid-cols-2 gap-2 md:grid-cols-3">
+    <a href={`/zh-cn/ret2shell/manual`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--person-20-regular] h-5 w-5"></span>
+      <span>用户手册</span>
+    </a>
+    <a href={`/zh-cn/ret2shell/decoded`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--engine-20-regular] h-5 w-5"></span>
+      <span>技术细节</span>
+    </a>
+    <a href={`/zh-cn/ret2shell/devops`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--settings-20-regular] h-5 w-5"></span>
+      <span>运维指南</span>
+    </a>
+    <a href={`/zh-cn/ret2shell/documentation`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--code-20-regular] h-5 w-5"></span>
+      <span>代码文档</span>
+    </a>
+    <a href={`/zh-cn/ret2shell/references`} class="btn space-x-2 px-4">
+      <span class="icon-[fluent--flash-play-20-regular] h-5 w-5"></span>
+      <span>API 参考</span>
+    </a>
+    <a
+      href={`https://github.com/ret2shell`}
+      class="btn space-x-2 px-4"
+      target="_blank"
+      rel="noopener"
+    >
+      <div class="flex h-5 w-5 items-center justify-center">
+        <span class="icon-[simple-icons--github] h-4 w-4"></span>
+      </div>
+      <span>项目仓库</span>
+    </a>
+  </div>
+</section>
+<h2 class="h-16 animate-pulse text-center opacity-80">
+  向下滚动，查看一些预览
+</h2>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="home" client:only />
+  <h2 class="mt-8 text-xl font-bold">基于返回地址构建世界</h2>
+  <p class="w-full opacity-80">
+    <strong>回归终端</strong> 最初在
+    <a
+      href="https://www.xdsec.org/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      西安电子科技大学信息安全协会
+    </a>
+    由
+    <a
+      href="https://github.com/Reverier-Xu"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      Reverier-Xu
+    </a>
+    创建，主要目的是举办历届
+    <a
+      href="https://ctf.xidian.edu.cn/games"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      MoeCTF
+    </a>
+    赛事，后续为了能够有持续归档练习的平台，逐步发展成为如今的回归终端。
+  </p>
+  <p class="w-full text-start opacity-80">
+    在多场比赛的锤炼下，回归终端不断完善，成为一个功能丰富且用户友好的夺旗赛平台，
+    并逐步入驻更多学校，例如
+    <a
+      href="https://ctf.cumt.edu.cn"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      中国矿业大学
+    </a>
+    、
+    <a
+      href="https://hgame.vidar.club/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      杭州电子科技大学
+    </a>
+    、
+    <a
+      href="https://nwnu.ret.sh.cn/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      西北师范大学
+    </a>
+    等学校，并成功承办了
+    <a
+      href="https://www.nepctf.com/"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      NepCTF 2025
+    </a>
+    、R3CTF 2025 等多场大型赛事。
+  </p>
+  <p class="w-full text-start opacity-80">
+    回归终端致力带来更加强大的功能与更优化的用户体验。
+    我们希望能够为出题人带来足够的灵活性，也为选手提供一个艺术般的极客体验。
+    回归终端仍旧处于积极的特性开发中，不过至少目前，你可以信任它。
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="training" client:only />
+  <h2 class="mt-8 text-xl font-bold">解题，练习，内容导向</h2>
+  <p class="w-full opacity-80">
+    回归终端的解题界面经过精心设计，可以展示大篇幅的富文本内容，同时引入了脚本引擎评测、内置聊天反馈、
+    动态容器环境管理、题解等几乎所有你能想到的功能，为出题人提供了极大的灵活性，也为选手提供了沉浸式的体验。
+  </p>
+  <p class="w-full opacity-80">
+    为了更好的契合软件主题，我们真的实现了一个只在浏览器中运行的终端模拟器，你不但可以在网页上用鼠标完成各种操作，
+    也可以直接在命令行中调用工具，就像在真实的终端中一样。
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="games" client:only />
+  <h2 class="mt-8 text-xl font-bold">可追溯，可复现，完整归档</h2>
+  <p class="w-full opacity-80">
+    回归终端支持同时举办多场比赛，从 48
+    小时的紧凑比赛到长达数个月的新生入门赛均可胜任。
+    比赛数据均可归档导出，并可在未来的任何时间点复现比赛环境，方便选手赛后练习与复盘。
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="statistics" client:only />
+  <h2 class="mt-8 text-xl font-bold">承载力强，持续服务</h2>
+  <p class="w-full opacity-80">
+    回归终端的每一次更新都遵循非破坏性原则，在保持软件最新的情况下，历年的所有训练与比赛数据均可继续访问。
+    我们致力于为用户提供一个长期稳定的夺旗赛平台，让你可以专注于内容本身，而无需担心平台的可用性。
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <AdaptiveImage images={images} section="logs" client:only />
+  <h2 class="mt-8 text-xl font-bold">行为记录与追溯，反作弊能力全开</h2>
+  <p class="w-full opacity-80">
+    我们为题目引入了脚本引擎评测机制，并在解题的生命周期中多处插入可选的反作弊机制，包括
+    flag 算法隐写、选手行为追踪、
+    异常行为检测等，从数据上为比赛的公平性保驾护航。日志系统通过{" "}
+    <a
+      href="https://tokio.rs/tokio/topics/tracing"
+      target="_blank"
+      rel="noopener"
+      class="underline"
+    >
+      tokio tracing
+    </a>{" "}
+    生态构建，支持从不同层级、跨越模块记录 选手的操作行为，方便赛后审计与分析。
+  </p>
+</section>
+<section class="flex w-full max-w-5xl flex-col items-center justify-start space-y-6 self-center px-3 pb-16 lg:px-6">
+  <span class="icon-[vscode-icons--file-type-rust] h-64 w-64"></span>
+  <h2 class="mt-8 text-xl font-bold">由 Rust 强力驱动</h2>
+  <p class="w-full opacity-80">
+    回归终端的前端构建在 SolidJS 生态之上，后端则完全由 Rust
+    驱动，在保证可靠性与性能的同时，带来无与伦比的安全性。
+    在最近五年的发展中，回归终端也经历了一些逻辑安全问题的考验， 但并未引发过
+    RCE 等威胁到服务器安全的漏洞。
+  </p>
+  <p class="w-full opacity-80">
+    任何平台相关的安全问题都可以反馈至{" "}
+    <a href="mailto:support@ret.sh.cn" class="underline">
+      support@ret.sh.cn
+    </a>
+    ，我们会第一时间响应并进行处理。
+  </p>
+</section>
+<div class="h-32"></div>

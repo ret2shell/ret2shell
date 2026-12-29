@@ -1,0 +1,26 @@
+---
+import Actions from "./actions.tsx";
+import Favicon from "@/blocks/favicon.astro";
+import Navigations from "@/blocks/navigations/index.tsx";
+---
+
+<div class="h-16 print:hidden"></div>
+<header class="fixed top-0 left-0 z-50 flex h-16 w-screen items-center space-x-2 p-2 print:hidden">
+  <h1 class="card relative flex items-center p-1">
+    <div
+      id="site-nav-circle"
+      class="bg-layer/80 pointer-events-none absolute top-1 left-1 z-20 flex h-10 w-10 items-center justify-center rounded-full opacity-0 transition-opacity"
+    >
+      <span class="icon-[fluent--spinner-ios-20-filled] h-5 w-5 animate-spin"></span>
+    </div>
+    <div
+      id="site-nav-indicator"
+      class="bg-primary absolute bottom-0 left-1/2 h-px w-1/2 -translate-x-1/2 animate-ping rounded-full opacity-0 transition-opacity"
+    ></div>
+    <Favicon />
+    <span>&nbsp;</span>
+    <Navigations client:only />
+  </h1>
+  <div class="flex-1"></div>
+  <Actions client:only />
+</header>

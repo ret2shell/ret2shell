@@ -1,0 +1,16 @@
+---
+import { documentPaths } from "@helpers/documents";
+import Document from "@widgets/document.astro";
+
+export function getStaticPaths() {
+  return documentPaths("/zh-cn/ret2shell/documentation");
+}
+---
+
+<Document
+  {...Astro.props}
+  lang="zh"
+  favicon="ret2shell"
+  siteTitle="回归终端"
+  sectionTitle="代码文档"
+/>

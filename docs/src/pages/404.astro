@@ -1,0 +1,33 @@
+---
+import Layout from "@blocks/layout.astro";
+
+const translations = {
+  "en-us": {
+    title: "Resource Not Found - Ret2Shell",
+    message: "Resource Not Found",
+  },
+  "zh-cn": {
+    title: "资源不存在 - 回归终端",
+    message: "资源不存在",
+  },
+};
+
+const pathArr = Astro.url.pathname.split("/").filter(Boolean);
+const locale = pathArr[0] || "en-us";
+const t = translations[locale as "en-us" | "zh-cn"] || translations["en-us"];
+---
+
+<Layout title={t.title} description="" favicon="ret2shell">
+  <main class="flex flex-1 flex-col items-center justify-center space-y-6 pb-16">
+    <img
+      src="/ret2shell.svg"
+      title="Oops"
+      class="max-h-24 overflow-hidden rounded-lg object-contain"
+    />
+    <h1 class="text-3xl font-bold">
+      <span class="text-warning">404</span>
+      <span>|</span>
+      <span>{t.message}</span>
+    </h1>
+  </main>
+</Layout>

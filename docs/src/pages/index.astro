@@ -1,0 +1,51 @@
+---
+import Layout from "@blocks/layout.astro";
+---
+
+<Layout title="Ret2Shell" description="" favicon="ret2shell">
+  <noscript slot="head">
+    <meta http-equiv="refresh" content="0;url=/zh-cn/ret2shell/" />
+  </noscript>
+  <main class="flex flex-1 flex-col items-center justify-center space-y-6 pb-16">
+    <span class="icon-[fluent--spinner-ios-20-regular] h-5 w-5 animate-spin"></span>
+  </main>
+</Layout>
+
+<script>
+  import { pickPreferredLocale } from "@helpers/i18n";
+
+  const getStoredLocale = () => {
+    try {
+      const themeData = window.localStorage.getItem("theme");
+
+      if (!themeData) {
+        return null;
+      }
+
+      const parsedThemeData = JSON.parse(themeData) as { locale?: unknown };
+
+      return typeof parsedThemeData.locale === "string"
+        ? parsedThemeData.locale
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const preferredLocale = pickPreferredLocale([
+    getStoredLocale(),
+    ...(Array.isArray(window.navigator.languages) &&
+    window.navigator.languages.length > 0
+      ? window.navigator.languages
+      : [window.navigator.language]),
+  ]);
+
+  const targetUrl = new URL(
+    `/${preferredLocale}/ret2shell/`,
+    window.location.origin,
+  );
+  targetUrl.search = window.location.search;
+  targetUrl.hash = window.location.hash;
+
+  window.location.replace(targetUrl.toString());
+</script>

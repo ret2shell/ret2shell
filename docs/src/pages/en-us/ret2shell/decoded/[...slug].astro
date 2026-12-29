@@ -1,0 +1,16 @@
+---
+import { documentPaths } from "@helpers/documents";
+import Document from "@widgets/document.astro";
+
+export function getStaticPaths() {
+  return documentPaths("/en-us/ret2shell/decoded");
+}
+---
+
+<Document
+  {...Astro.props}
+  lang="en"
+  favicon="ret2shell"
+  siteTitle="Ret2Shell"
+  sectionTitle="Decoded"
+/>

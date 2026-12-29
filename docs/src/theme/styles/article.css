@@ -1,0 +1,344 @@
+article.article,
+article.article * {
+  @apply scroll-m-20 wrap-break-word;
+}
+
+article.article {
+  @apply overflow-x-hidden;
+}
+
+/* default */
+article.article {
+  p {
+    @apply my-6 leading-8;
+  }
+  a {
+    @apply font-normal;
+  }
+  figure,
+  blockquote {
+    @apply my-6 font-normal;
+  }
+}
+
+/* compact */
+article.article-compact {
+  p {
+    @apply my-2!;
+  }
+  a {
+    @apply font-normal;
+  }
+  figure,
+  blockquote {
+    @apply my-3 font-normal;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply mt-2;
+  }
+}
+
+/* --- Override prose --- */
+
+.article {
+  :where(blockquote p:first-of-type):before,
+  :where(blockquote p:last-of-type):after {
+    @apply content-[''];
+  }
+  :where(code)::before,
+  :where(code)::after {
+    @apply content-[''];
+  }
+}
+
+/* --- */
+
+.article-compact.article * {
+  @apply scroll-m-0;
+}
+
+.article-compact {
+  @apply p-0;
+
+  & > *:first-child {
+    @apply mt-0;
+  }
+
+  & > *:last-child {
+    @apply mb-0;
+  }
+
+  :where(pre) {
+    @apply mb-0;
+  }
+
+  :where(h1) {
+    @apply mb-0;
+  }
+
+  :where(h2) {
+    @apply mb-0;
+  }
+
+  :where(h3) {
+    @apply mb-0;
+  }
+
+  :where(h4) {
+    @apply mb-0;
+  }
+
+  :where(img) {
+    @apply my-0;
+  }
+
+  :where(pre) {
+    @apply my-0;
+  }
+
+  :where(hr) {
+    @apply my-2;
+  }
+}
+
+nav.toc {
+  @apply prose m-0 p-0;
+}
+
+nav.toc ol {
+  @apply m-0! p-0! pl-2!;
+}
+
+nav.toc li {
+  @apply list-inside list-disc leading-relaxed;
+}
+
+nav.toc a {
+  @apply text-layer-content/80 no-underline hover:underline;
+}
+
+article.article pre,
+article.article pre * {
+  @apply text-base wrap-break-word;
+}
+
+article.article pre {
+  @apply bg-layer-content/5 text-layer-content mx-0! min-w-0! rounded-md text-wrap! backdrop-blur-sm;
+}
+
+article.article pre > code {
+  @apply flex flex-col break-all;
+}
+
+code:not(pre code) {
+  @apply bg-layer-content/10! mx-1! rounded-xs px-1! text-[1em]! font-normal! wrap-break-word!;
+}
+
+pre code {
+  counter-reset: line;
+}
+
+pre code > button {
+  @apply cursor-pointer;
+}
+
+pre code > [data-line] {
+  @apply relative pl-[2.8em] before:w-[1.8em];
+}
+
+/* pre code:has([data-line]:nth-child(10)) > [data-line] {
+  @apply before:w-[1.8em] pl-[2.8em];
+} */
+
+pre code:has([data-line]:nth-child(100)) > [data-line] {
+  @apply pl-[3.4em] before:w-[2.4em];
+}
+
+pre code:has([data-line]:nth-child(1000)) > [data-line] {
+  @apply pl-[4em] before:w-[3em];
+}
+
+pre code > [data-line]::before {
+  counter-increment: line;
+  content: counter(line) !important;
+
+  @apply text-layer-content/60 border-layer-content/10 absolute top-0 left-0 float-start mr-4 inline-block h-full border-r-2 pr-2 text-right whitespace-nowrap;
+}
+
+pre code > [data-highlighted-line] {
+  @apply bg-layer-content/10 rounded-md;
+}
+
+pre button.rehype-pretty-copy {
+  @apply absolute! top-2! right-2!;
+  @apply flex h-8! w-8! items-center justify-center;
+  @apply text-success;
+
+  span.ready {
+    @apply icon-[fluent--copy-20-regular] h-5 w-5;
+  }
+
+  span.success {
+    @apply icon-[fluent--checkmark-20-regular] hidden h-5 w-5;
+  }
+}
+
+html[data-style="dark"] {
+  code[data-theme*=" "],
+  code[data-theme*=" "] span {
+    color: var(--shiki-dark);
+  }
+}
+
+html[data-style="light"] {
+  code[data-theme*=" "],
+  code[data-theme*=" "] span {
+    color: var(--shiki-light);
+  }
+}
+
+article.article img {
+  @apply rounded-md!;
+}
+
+article > *:first-child {
+  @apply mt-6;
+}
+
+article h1 > a,
+article h2 > a,
+article h3 > a,
+article h4 > a,
+article h5 > a,
+article h6 > a {
+  @apply no-underline!;
+}
+
+article h1 > a,
+article h2 > a {
+  @apply font-bold!;
+}
+
+article h3 > a,
+article h4 > a {
+  @apply font-semibold!;
+}
+
+article h1 > a:hover::after,
+article h2 > a:hover::after,
+article h3 > a:hover::after,
+article h4 > a:hover::after,
+article h5 > a:hover::after,
+article h6 > a:hover::after {
+  content: "¶";
+  @apply text-primary ml-4 opacity-60;
+}
+
+article a:not(h1 > a, h2 > a, h3 > a, h4 > a, h5 > a, h6 > a) {
+  @apply text-primary! no-underline! hover:underline!;
+}
+
+article hr {
+  @apply border-layer-content/20;
+}
+
+article blockquote {
+  --quote-color: rgb(156 163 175);
+  --quote-bg: rgb(156 163 175 / 0.1);
+  &.markdown-alert {
+    &.markdown-alert-blue {
+      --quote-color: var(--color-info);
+      --quote-bg: --alpha(var(--color-info) / 0.1);
+    }
+    &.markdown-alert-green {
+      --quote-color: var(--color-success);
+      --quote-bg: --alpha(var(--color-success) / 0.1);
+    }
+
+    &.markdown-alert-yellow {
+      --quote-color: var(--color-warning);
+      --quote-bg: --alpha(var(--color-warning) / 0.1);
+    }
+
+    &.markdown-alert-magenta {
+      --quote-color: var(--color-violet-500);
+      --quote-bg: --alpha(var(--color-violet-500) / 0.1);
+    }
+
+    &.markdown-alert-red {
+      --quote-color: var(--color-error);
+      --quote-bg: --alpha(var(--color-error) / 0.1);
+    }
+  }
+}
+
+article.article .katex-html {
+  & .tag {
+    @apply hidden;
+  }
+}
+
+article.article blockquote {
+  border-left-color: var(--quote-color) !important;
+  background-color: var(--quote-bg) !important;
+
+  @apply text-layer-content/80 mx-0! rounded-sm border-l-[5px] px-4! py-3! not-italic! backdrop-blur-xs;
+
+  & figure,
+  & pre {
+    @apply m-0!;
+  }
+
+  & p {
+    @apply mx-0! my-2!;
+  }
+
+  &.markdown-alert[data-alert-title] > p:first-child {
+    color: var(--quote-color);
+    font-weight: 600;
+  }
+
+  & > *:first-child {
+    @apply mt-0!;
+    @apply before:content-['']! after:content-['']!;
+  }
+
+  & > * {
+    @apply mx-0!;
+  }
+
+  & > *:last-child {
+    @apply mb-0!;
+  }
+}
+
+article.article .references.csl-bib-body {
+  @apply border-t-layer-content/10 my-8 border-t py-4 text-sm;
+}
+
+article.article .csl-entry {
+  @apply mt-2 flex flex-row space-x-2 text-wrap wrap-break-word;
+
+  & .csl-left-margin {
+    @apply text-primary shrink-0;
+  }
+
+  & .csl-right-inline {
+    @apply text-wrap wrap-break-word;
+  }
+}
+
+@layer components {
+  .article {
+    @apply prose prose-zinc w-full max-w-5xl px-3 lg:px-6 print:px-12 print:pb-12;
+  }
+
+  :root[data-style="dark"] .article {
+    @apply prose-invert;
+  }
+}

@@ -1,0 +1,54 @@
+---
+import Layout from "@blocks/layout.astro";
+import { siteIllustration } from "@/site";
+
+interface Props {
+  title: string;
+  description: string;
+  target: string;
+  heading: string;
+  cta: string;
+  badge?: string;
+  favicon?: string;
+}
+
+const {
+  title,
+  description,
+  target,
+  heading,
+  cta,
+  badge = "EN",
+  favicon = "favicon",
+} = Astro.props;
+---
+
+<Layout title={title} description={description} favicon={favicon}>
+  <meta slot="head" name="robots" content="noindex" />
+  <meta slot="head" http-equiv="refresh" content={`0;url=${target}`} />
+  <link slot="head" rel="canonical" href={target} />
+
+  <script is:inline define:vars={{ target }}>
+    window.location.replace(target);
+  </script>
+
+  <main class="flex flex-1 flex-col items-center justify-center space-y-6 pb-16">
+    <img
+      src={siteIllustration}
+      title="Redirecting"
+      class="max-h-24 overflow-hidden rounded-lg object-contain"
+    />
+    <div class="flex flex-col items-center space-y-4 px-4 text-center">
+      <h1 class="text-3xl font-bold">
+        <span class="text-warning">{badge}</span>
+        <span>|</span>
+        <span>{heading}</span>
+      </h1>
+      <p class="max-w-2xl opacity-80">{description}</p>
+      <a href={target} class="btn space-x-2 px-4">
+        <span class="icon-[fluent--arrow-enter-20-regular] h-5 w-5"></span>
+        <span>{cta}</span>
+      </a>
+    </div>
+  </main>
+</Layout>

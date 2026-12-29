@@ -19,6 +19,10 @@ Telegram: [t.me/ret2shell](https://t.me/ret2shell)
 
 ![Training Ground](arts/training-dark-en-us.webp)
 
+## Documentation
+
+The bilingual documentation is a standalone Astro site in [docs/](docs/). Run `pnpm -C docs install --frozen-lockfile` and `pnpm -C docs dev` to preview it without starting the platform.
+
 ## 🚀 Deployment
 
 Ret2Shell is single binary with requirements of `redis/valkey 8+`, `postgres 18+`, `nats 2+` and optional `VictoriaLog` and `registry`.

@@ -1,0 +1,126 @@
+@plugin "@iconify/tailwind4";
+@plugin "@tailwindcss/typography";
+
+@import "./background.css";
+@import "./article.css";
+@import "./fonts.css";
+@import "./button.css";
+@import "./card.css";
+@import "./effect.css";
+@import "./katex.css";
+@import "./code.css";
+
+@theme {
+  --font-display:
+    "Reverier Mono", "Menlo", "-apple-system", "Noto Sans", "Helvetica Neue",
+    "Helvetica", "Nimbus Sans L", "Arial", "Liberation Sans", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Source Han Sans CN", "Microsoft YaHei", "Consolas", "Courier", "monospace";
+  --font-sans:
+    "Reverier Mono", "Menlo", "-apple-system", "Noto Sans", "Helvetica Neue",
+    "Helvetica", "Nimbus Sans L", "Arial", "Liberation Sans", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Source Han Sans CN", "Microsoft YaHei", "Consolas", "Courier", "monospace";
+  --font-serif:
+    "Reverier Mono", "Menlo", "-apple-system", "Noto Sans", "Helvetica Neue",
+    "Helvetica", "Nimbus Sans L", "Arial", "Liberation Sans", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Source Han Sans CN", "Microsoft YaHei", "Consolas", "Courier", "monospace";
+  --font-body:
+    "Reverier Mono", "Menlo", "-apple-system", "Noto Sans", "Helvetica Neue",
+    "Helvetica", "Nimbus Sans L", "Arial", "Liberation Sans", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Source Han Sans CN", "Microsoft YaHei", "Consolas", "Courier", "monospace";
+  --font-mono:
+    "Reverier Mono", "Menlo", "-apple-system", "Noto Sans", "Helvetica Neue",
+    "Helvetica", "Nimbus Sans L", "Arial", "Liberation Sans", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Source Han Sans CN", "Microsoft YaHei", "Consolas", "Courier", "monospace";
+}
+
+:root {
+  --private-color-primary: oklch(0.64 0.17 248);
+  --private-color-primary-content: black;
+  --private-color-error: oklch(0.64 0.17 24);
+  --private-color-error-content: black;
+  --private-color-warning: oklch(0.64 0.17 48);
+  --private-color-warning-content: black;
+  --private-color-success: oklch(0.64 0.17 150);
+  --private-color-success-content: black;
+  --private-color-info: oklch(0.64 0.17 248);
+  --private-color-info-content: black;
+}
+
+[data-theme="rx-light"] {
+  --private-color-layer: oklch(0.96 0.015 248);
+  --private-color-layer-content: oklch(0.12 0 248);
+}
+
+[data-theme="rx-dark"] {
+  --private-color-layer: oklch(0.18 0 248);
+  --private-color-layer-content: oklch(0.92 0.02 248);
+}
+
+@theme inline {
+  --color-transparent: transparent;
+  --color-primary: var(--private-color-primary);
+  --color-primary-content: var(--private-color-primary-content);
+  --color-error: var(--private-color-error);
+  --color-error-content: var(--private-color-error-content);
+  --color-warning: var(--private-color-warning);
+  --color-warning-content: var(--private-color-warning-content);
+  --color-success: var(--private-color-success);
+  --color-success-content: var(--private-color-success-content);
+  --color-info: var(--private-color-info);
+  --color-info-content: var(--private-color-info-content);
+  --color-layer: var(--private-color-layer);
+  --color-layer-content: var(--private-color-layer-content);
+}
+
+/* Disable scrollbar */
+/* * {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  forced-color-adjust: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+} */
+
+/* Device specific */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+/** Hide input[type=number] arrows */
+/* Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Chrome, Safari, Edge, Opera */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input {
+  &:focus {
+    outline: none;
+  }
+}
+
+/* Terminal-like selection color */
+::selection {
+  @apply bg-layer-content text-layer;
+}
+
+html,
+body {
+  @apply m-0 min-h-screen min-w-screen p-0;
+}
+
+html {
+  @apply bg-layer text-layer-content print:bg-white;
+}

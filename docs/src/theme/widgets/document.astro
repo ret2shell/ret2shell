@@ -1,0 +1,55 @@
+---
+import Layout from "@blocks/layout.astro";
+import {
+  articleDate,
+  articleLock,
+  type ArticleModule,
+} from "@helpers/articles";
+import type { DocTreeItem } from "@helpers/doc-tree";
+import Article from "@widgets/article.astro";
+
+interface Props {
+  entry: ArticleModule;
+  docTree: DocTreeItem[];
+  lang: "zh" | "en";
+  favicon: string;
+  siteTitle: string;
+  sectionTitle: string;
+}
+
+const { entry, docTree, lang, favicon, siteTitle, sectionTitle } = Astro.props;
+const { Content, frontmatter } = entry;
+const title =
+  frontmatter.title || Astro.params.slug?.split("/").at(-1) || sectionTitle;
+const date = articleDate(frontmatter.date);
+const {
+  versions,
+  license,
+  licenseLink,
+  keywords = [],
+  description = "",
+} = frontmatter;
+const lock = await articleLock(entry);
+---
+
+<Layout
+  {lang}
+  title={`${title} - ${siteTitle}`}
+  {description}
+  {favicon}
+  {keywords}
+>
+  <Article
+    {frontmatter}
+    {title}
+    {date}
+    {versions}
+    {keywords}
+    {docTree}
+    {license}
+    {licenseLink}
+    {lock}
+  >
+    {!lock && <Content />}
+  </Article>
+</Layout>
