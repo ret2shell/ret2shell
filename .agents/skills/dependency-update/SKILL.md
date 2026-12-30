@@ -5,7 +5,7 @@ description: Non-destructively update project dependencies, identify semver-brea
 
 # Dependency Update Skill for Ret2Shell
 
-This skill describes the complete dependency update workflow for the Ret2Shell monorepo, covering both the Rust workspace (`crates/`) and the SolidJS frontend (`web/`).
+This skill describes the complete dependency update workflow for the Ret2Shell monorepo, covering the Rust workspace (`crates/`), the SolidJS frontend (`web/`), and the Astro documentation site (`docs/`).
 
 All operations run directly in the project root directory so changes are applied in place.
 
@@ -40,11 +40,14 @@ Run the standard non-destructive update commands.
 # Frontend
 pnpm -C web up
 
+# Documentation site
+pnpm -C docs up
+
 # Rust
 cargo update
 ```
 
-These commands only update versions that are compatible with the ranges declared in `web/package.json` and `Cargo.toml`.
+These commands only update versions that are compatible with the ranges declared in `web/package.json`, `docs/package.json`, and `Cargo.toml`.
 
 ### 3. Identify Major-Version Candidates
 
@@ -62,10 +65,11 @@ This script reads `Cargo.toml` workspace dependencies, queries crates.io, and wr
 
 #### Frontend
 
-Use pnpm's built-in outdated command:
+Use pnpm's built-in outdated command for each JS package:
 
 ```bash
 pnpm -C web outdated --format json
+pnpm -C docs outdated --format json
 ```
 
 This reports packages where the `latest` version exceeds the `wanted` (range-resolved) version, i.e. major-version candidates.
@@ -83,6 +87,7 @@ Pay special attention to:
 - Transitive dependency alignment on the backend (e.g. `kube` and `k8s-openapi` must move together)
 - Pre-1.0 Rust crates where minor bumps are breaking
 - Release-candidate versions — generally wait for stable unless explicitly requested
+- Astro/plugin compatibility for the docs site — Astro major bumps require moving `@astrojs/*` integrations, remark/rehype plugins, and `@astrojs/check` together
 
 ### 5. Present a Summary and Wait for Approval
 
@@ -110,6 +115,17 @@ Edit `web/package.json` to bump the approved package version, then run:
 pnpm -C web install
 pnpm -C web check
 ```
+
+#### Documentation Site
+
+Edit `docs/package.json` to bump the approved package version, then run:
+
+```bash
+pnpm -C docs install
+pnpm -C docs check
+```
+
+For Astro major upgrades, also bump the paired `@astrojs/*` integrations, remark/rehype plugins, and `@astrojs/check` so they stay on the compatible major. Refer to `docs/pnpm-workspace.yaml` for the KaTeX catalog pin and overrides before changing related packages.
 
 #### Rust
 
@@ -147,6 +163,8 @@ Because changes were applied directly in the project directory, run the verifica
 
 ```bash
 pnpm -C web check
+pnpm -C docs check
+pnpm -C docs build
 cargo check --workspace
 cargo clippy --workspace --all-targets --all-features
 ```
@@ -160,6 +178,7 @@ Review the git diff before committing.
 3. **Coupled Rust upgrades:** Some crates must be upgraded together (e.g. `kube` and `k8s-openapi`).
 4. **Release candidates:** Do not upgrade production code to RC versions unless explicitly requested.
 5. **Duplicate transitive versions:** A clean `cargo check` does not guarantee only one version of a crate exists in `Cargo.lock`. Always inspect whether the duplicate matters.
+6. **Coupled docs upgrades:** Astro, its `@astrojs/*` integrations, and `@astrojs/check` are versioned in lockstep. The `katex` catalog pin and `overrides` in `docs/pnpm-workspace.yaml` can mask outdated ranges — check the resolved lockfile versions too.
 
 ## Helper Files
 
@@ -169,8 +188,11 @@ Review the git diff before committing.
 
 - [ ] Project root confirmed and git working tree is safe to modify
 - [ ] `pnpm -C web up` ran without errors
+- [ ] `pnpm -C docs up` ran without errors
 - [ ] `cargo update` ran without errors
 - [ ] `pnpm -C web check` passes
+- [ ] `pnpm -C docs check` passes
+- [ ] `pnpm -C docs build` passes
 - [ ] `cargo check --workspace` passes
 - [ ] `cargo clippy --workspace --all-targets --all-features` passes (or at least has no new warnings)
 - [ ] Major-version candidates documented with breaking changes
