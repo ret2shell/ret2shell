@@ -14,6 +14,7 @@ use std::{
 use axum::{body::Body, http::Request};
 use chrono::{Datelike, Utc};
 use flate2::{Compression, write::GzEncoder};
+use futures::StreamExt;
 use hyper_util::{
   client::legacy::{Client, connect::HttpConnector},
   rt::TokioExecutor,
@@ -24,7 +25,7 @@ use thiserror::Error;
 use tokio::{
   sync::mpsc,
   task::spawn_blocking,
-  time::{MissedTickBehavior, interval},
+  time::{MissedTickBehavior, interval, timeout},
 };
 use tracing::error;
 use tracing_appender::{non_blocking, non_blocking::WorkerGuard, rolling};
@@ -109,6 +110,8 @@ impl<'a> MakeWriter<'a> for VlMakeWriter {
   }
 }
 
+const VL_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
 // Background task that batches and POSTs ndjson to VictoriaLogs via hyper_util
 // legacy client
 async fn run_vl_worker(
@@ -148,18 +151,39 @@ async fn run_vl_worker(
     };
 
     // Send and consume the response body to allow connection reuse
-    match client.request(req).await {
-      Ok(resp) => {
-        if !resp.status().is_success() {
-          error!(
-            ?resp,
-            "remote victoria logs server returned non-success status"
-          );
+    let send_result = timeout(VL_REQUEST_TIMEOUT, async {
+      match client.request(req).await {
+        Ok(resp) => {
+          let status = resp.status();
+          let mut response_body = Body::new(resp.into_body()).into_data_stream();
+          while let Some(chunk) = response_body.next().await {
+            if let Err(error) = chunk {
+              error!(
+                ?error,
+                "failed to consume response body from victoria logs server"
+              );
+              break;
+            }
+          }
+          if !status.is_success() {
+            error!(
+              ?status,
+              "remote victoria logs server returned non-success status"
+            );
+          }
+        }
+        Err(err) => {
+          error!(error=?err, "failed to POST batch");
         }
       }
-      Err(err) => {
-        error!(error=?err, "failed to POST batch");
-      }
+    })
+    .await;
+
+    if send_result.is_err() {
+      error!(
+        timeout_secs = VL_REQUEST_TIMEOUT.as_secs(),
+        "request to victoria logs server timed out"
+      );
     }
   };
 
