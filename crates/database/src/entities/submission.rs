@@ -426,7 +426,8 @@ where
     game_id: i64,
     game_name: String,
     challenge_id: i64,
-    solved: bool,
+    // `submission.solved` stays NULL until the checker writes back a result.
+    solved: Option<bool>,
   }
 
   let rows = Entity::find()
@@ -452,7 +453,7 @@ where
       .or_insert_with(|| (row.game_name.clone(), HashSet::new()))
       .1
       .insert(row.challenge_id);
-    if row.solved {
+    if row.solved == Some(true) {
       game_solved
         .entry(row.game_id)
         .or_default()
