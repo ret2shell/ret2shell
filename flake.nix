@@ -23,6 +23,48 @@
       rustToolchain = pkgs: pkgs.rust-bin.stable."1.98.1".default;
       nodejsFor = pkgs: pkgs.nodejs_24;
       pnpmFor = pkgs: pkgs.pnpm_12;
+      # `pnpm store add <directory>` needs pnpm v12.19.0 or later, but nixpkgs
+      # still ships 12.9.0. Use the static binary pnpm publishes to npm, as
+      # described in https://pnpm.io/nix#getting-pnpm.
+      pnpmStaticFor =
+        pkgs:
+        let
+          version = "12.31.0";
+          platforms = {
+            x86_64-linux = {
+              archive = "exe.linux-x64-musl";
+              hash = "sha512-50WiKd0HLE2qx21OzK+l1WBGOxJJlyE7d/Cg++UH6WLxIxptK7RNbHbF7pgz0qXtOtZP5pUKLf/W1CpK3iRlMg==";
+            };
+            aarch64-linux = {
+              archive = "exe.linux-arm64-musl";
+              hash = "sha512-LNjpKM5x3Nu2LqIHfn1QBD6CssAPcpUeOlnwPW8+hTEl9SXm+X0GIm749YiI4e8ZEKCvUgnkJCtNjA3CRCMAlg==";
+            };
+            x86_64-darwin = {
+              archive = "exe.darwin-x64";
+              hash = "sha512-n42JtIdYRR2a+hjSscRH18q0igZPhr5mX8DOyRpRBX48pRwgRftlarqQwZZQ4etadE17+NHJX3rlS77940fWCQ==";
+            };
+            aarch64-darwin = {
+              archive = "exe.darwin-arm64";
+              hash = "sha512-3lh5EZ3/x7mqcmhMcPeQNesUEP7cshw/xi2hiC7Agsv0MtFXaDuEYXSBafADmVjh04zKNQSbDoM3sLvnujHSiw==";
+            };
+          };
+          inherit (pkgs.stdenv.hostPlatform) system;
+          source =
+            platforms.${system} or (throw "pnpm ${version} static build is not available for ${system}");
+        in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "pnpm";
+          inherit version;
+          src = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/@pnpm/${source.archive}/-/${source.archive}-${version}.tgz";
+            hash = source.hash;
+          };
+          dontStrip = true;
+          dontPatchELF = true;
+          installPhase = ''
+            install -Dm755 pnpm $out/bin/pnpm
+          '';
+        };
     in
     {
       devShells = forAllSystems (
@@ -54,7 +96,22 @@
         system:
         let
           pkgs = pkgsBySystem.${system};
-          inherit (pkgs) dockerTools fetchPnpmDeps stdenvNoCC;
+          inherit (pkgs) dockerTools stdenvNoCC;
+
+          pnpmOffline = pkgs.callPackage ./nix/pnpm-offline.nix { pnpm = pnpmStaticFor pkgs; };
+
+          # Only the files that decide the dependencies, so that editing source
+          # code does not compute the list again.
+          pnpmManifests = lib.fileset.toSource {
+            root = ./web;
+            fileset = lib.fileset.unions [
+              ./web/pnpm-lock.yaml
+              (lib.fileset.maybeMissing ./web/pnpm-workspace.yaml)
+              (lib.fileset.maybeMissing ./web/.npmrc)
+              (lib.fileset.fileFilter (file: file.name == "package.json") ./web)
+            ];
+          };
+
           rustPlatform =
             let
               rust = rustToolchain pkgs;
@@ -74,6 +131,7 @@
             src = pkgs.nix-gitignore.gitignoreSourcePure ''
               flake.nix
               flake.lock
+              nix
             '' ./.;
             cargoLock.lockFile = ./Cargo.lock;
             cargoBuildFlags = [ "--bin=r2s-server" ];
@@ -89,27 +147,29 @@
               oniguruma
             ];
           };
-          frontend = stdenvNoCC.mkDerivation (finalAttrs: {
+          frontend = stdenvNoCC.mkDerivation {
             pname = "${name}-frontend";
             version = "git-${version}";
             src = ./web;
 
-            pnpmDeps = fetchPnpmDeps {
-              inherit (finalAttrs) pname version src;
-              pnpm = pnpmFor pkgs;
-              fetcherVersion = 5;
-              hash = "sha256-zWtB84lzxpUuYF7uyr8UYYmqR03SpfwmtFWmjBXuU9w=";
-            };
-
             nativeBuildInputs = with pkgs; [
               (nodejsFor pkgs)
-              (pnpmFor pkgs)
-              pnpmConfigHook
+              (pnpmStaticFor pkgs)
             ];
+
+            configurePhase = ''
+              runHook preConfigure
+              export HOME=$TMPDIR/home
+              export pnpm_config_pm_on_fail=ignore
+              mkdir -p "$HOME"
+              pnpm store add ${pnpmOffline.tarballs (pnpmOffline.sbom pnpmManifests)}
+              pnpm install --offline --frozen-lockfile --trust-lockfile
+              runHook postConfigure
+            '';
 
             buildPhase = ''
               runHook preBuild
-              pnpm build
+              pnpm run build
               runHook postBuild
             '';
 
@@ -119,7 +179,7 @@
               cp -r dist/. $out/
               runHook postInstall
             '';
-          });
+          };
           dockerImage =
             let
               gitConfig = pkgs.writeTextDir "etc/gitconfig" (
