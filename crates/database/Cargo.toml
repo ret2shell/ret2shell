@@ -23,6 +23,9 @@ chrono = { workspace = true }
 num-derive = { workspace = true }
 num-traits = { workspace = true }
 sea-orm = { workspace = true, features = [
+  "macros",
+  "with-json",
+  "with-chrono",
   "sqlx-postgres",
   "runtime-tokio-rustls",
 ] }
